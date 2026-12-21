@@ -83,8 +83,8 @@ importers:
         specifier: ^4.0.0
         version: 4.0.0
       highlight.js:
-        specifier: ^11.12.0
-        version: 11.12.0
+        specifier: ^11.13.0
+        version: 11.13.0
       moment:
         specifier: ^2.31.0
         version: 2.31.0
@@ -988,9 +988,9 @@ packages:
     engines: {node: '>=20.19.0'}
     hasBin: true
 
-  highlight.js@11.12.0:
-    resolution: {integrity: sha512-nbfWpyRMcMrPMmDwJB+dhX/eiaPKtc2RB+0QZskqJ3WjRA/FDS0e9hZrx8EC/lbEv8gXy98FcDbNa/dspAaJMg==}
-    engines: {node: '>=12.0.0'}
+  highlight.js@11.13.0:
+    resolution: {integrity: sha512-eyn4tCkC3kKevzvqd8cCxa2q32BRvWj9unB3+4X+2O1JYYuet+bOcKi5eSmnj/T4efffovvinVoYZa0qO/PgQw==}
+    engines: {node: '>=20.0.0'}
 
   html-encoding-sniffer@4.0.0:
     resolution: {integrity: sha512-Y22oTqIU4uuPgEemfz7NDJz6OeKf12Lsu+QC+s3BVpda64lTiMYCyGwg5ki4vFxkMwQdeZDl2adZoqUgdFuTgQ==}
@@ -2428,7 +2428,7 @@ snapshots:
       camel-case: 4.1.2
       cross-spawn: 7.0.6
       deepmerge: 4.3.1
-      highlight.js: 11.12.0
+      highlight.js: 11.13.0
       htmlparser2: 7.2.0
       prismjs: 1.30.0
       strip-indent: 3.0.0
@@ -2438,7 +2438,7 @@ snapshots:
       camel-case: 4.1.2
       cross-spawn: 7.0.6
       deepmerge: 4.3.1
-      highlight.js: 11.12.0
+      highlight.js: 11.13.0
       htmlparser2: 9.1.0
       prismjs: 1.30.0
       strip-indent: 3.0.0
@@ -2448,7 +2448,7 @@ snapshots:
       camel-case: 4.1.2
       cross-spawn: 7.0.6
       deepmerge: 4.3.1
-      highlight.js: 11.12.0
+      highlight.js: 11.13.0
       htmlparser2: 10.1.0
       prismjs: 1.30.0
       strip-indent: 3.0.0
@@ -2510,7 +2510,7 @@ snapshots:
     transitivePeerDependencies:
       - chokidar
 
-  highlight.js@11.12.0: {}
+  highlight.js@11.13.0: {}
 
   html-encoding-sniffer@4.0.0:
     dependencies:
