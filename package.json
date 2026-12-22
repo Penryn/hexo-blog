@@ -69,7 +69,7 @@
     "hexo-robots": "^1.0.4",
     "hexo-server": "^3.0.0",
     "hexo-util": "^4.0.0",
-    "highlight.js": "^11.12.0",
+    "highlight.js": "^11.13.0",
     "moment": "^2.31.0",
     "nunjucks": "^3.2.4"
   }
