@@ -170,15 +170,14 @@ minify:
       persistCache: true
     exclude:
       - "live2d/**"
+      - "img/furina/**"
       - "img/favicon-32.png"
       - "img/apple-touch-icon.png"
 
 # _config.yml
 OhMyLive2d:
-  enable: false # disable plugin injection; we lazy-load via theme
   lazy: true
-  # CDN: https://registry.npmmirror.com/oh-my-live2d@0.19.3/dist/index.min.js
-  CDN: https://cdn.jsdelivr.net/npm/oh-my-live2d@0.19.3/dist/index.min.js
+  # 本地精灵图播放器，保留原配置键以兼容主题
   degrade:
     disableOnReducedMotion: true
     disableOnSaveData: true
@@ -195,84 +194,9 @@ OhMyLive2d:
     scriptTimeoutMs: 3500
     # 首屏后延迟加载（2.5s）：兼顾关键渲染与刷新后可感知速度
     startAfterLoadMs: 2500
-  strategy:
-    enable: true
-    # 页面类型优先切模（可填模型索引或模型 name），未命中时按时间兜底
-    pageTypeModelMap:
-      home: 0
-      post: 0
-      about: 0
-      links: 0
-      comments: 0
-      archive: 1
-      category: 1
-      tag: 1
-    useTimeFallback: true
-    modelRotateIntervalMs: 1800000 # 30 分钟
-    clothesRotateIntervalMs: 600000 # 10 分钟（仅 path 为数组时生效）
   option:
-    importType: 'cubism5' # 导入类型, 默认使用全量导入: complete , 可选值: complete, cubism2, cubism5
-    libraryUrls: # 自定义 Cubism SDK 外部资源地址
-      complete: https://registry.npmmirror.com/oh-my-live2d/0.19.3/files/lib/complete.js
-      cubism2: https://registry.npmmirror.com/oh-my-live2d/0.19.3/files/lib/cubism2.js
-      cubism5: https://registry.npmmirror.com/oh-my-live2d/0.19.3/files/lib/cubism5.js
-
-    mobileDisplay: false # 是否在移动端显示
-    models:
-      - path: https://qiuniu.phlin.cn/blog/Focalors.model3.json
-        mobilePosition: [-10, 23] # 移动端时模型在舞台中的位置。 默认值: [0,0] [横坐标, 纵坐标]
-        mobileScale: 0.1 # 移动端时模型的缩放比例 默认值: 0.1
-        mobileStageStyle: # 移动端时舞台的样式
-          width: 180
-          height: 166
-        motionPreloadStrategy: IDLE # 动作预加载策略 默认值: IDLE 可选值: ALL | IDLE | NONE
-        position: [-160, -30] # 模型在舞台中的位置。 默认值: [0,0] [横坐标, 纵坐标]
-        scale: 0.1 # 模型的缩放比例 默认值: 0.1
-        stageStyle:
-          width: 250
-          height: 250
-
-    parentElement: document.body # 为组件提供一个父元素，如果未指定则默认挂载到 body 中
-    primaryColor: 'var(--btn-bg)' # 主题色 支持变量
-    sayHello: false # 是否在初始化阶段打印项目信息
-
+    mobileDisplay: false
     tips:
-      messageLine: 7
-      style:
-        width: "280px"
-        minHeight: "100px"
-        padding: "15px 20px"
-        left: auto
-        right: calc(100% + 20px)
-        top: -60px
-        textAlign: "left"
-        color: "#333333"
-        backgroundColor: "rgba(255, 255, 255, 0.95)"
-        backdropFilter: "blur(5px)"
-        borderRadius: "15px"
-        border: "1px solid rgba(255, 255, 255, 0.4)"
-        boxShadow: "0 8px 32px 0 rgba(31, 38, 135, 0.1)"
-        fontSize: "14px"
-        textShadow: "none"
-        lineHeight: 1.5
-        fontFamily: "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-      mobileStyle:
-        width: "220px"
-        minHeight: "80px"
-        padding: "10px 15px"
-        left: auto
-        right: calc(100% + 10px)
-        top: -60px
-        textAlign: "left"
-        color: "#333333"
-        backgroundColor: "rgba(255, 255, 255, 0.95)"
-        backdropFilter: "blur(4px)"
-        borderRadius: "12px"
-        border: "1px solid rgba(255, 255, 255, 0.4)"
-        boxShadow: "0 6px 24px 0 rgba(31, 38, 135, 0.08)"
-        fontSize: "13px"
-        textShadow: "none"
-        lineHeight: 1.4
       idleTips:
         interval: 60000
         messageHook: hitokoto
@@ -281,17 +205,3 @@ OhMyLive2d:
           - 别急，先把手上的一个点做到可验证。
           - 复杂问题先拆小，持续迭代就会有进展。
           - 写代码前先想边界条件，能省很多返工。
-        wordTheDay: false
-    statusBar:
-      style:
-        color: "#0f172a"
-        backgroundColor: "rgba(255, 255, 255, 0.92)"
-        border: "1px solid rgba(15, 23, 42, 0.14)"
-        boxShadow: "0 10px 28px rgba(15, 23, 42, 0.18)"
-      mobileStyle:
-        color: "#0f172a"
-        backgroundColor: "rgba(255, 255, 255, 0.92)"
-        border: "1px solid rgba(15, 23, 42, 0.14)"
-        boxShadow: "0 8px 20px rgba(15, 23, 42, 0.16)"
-
-then: live2dHooks.onReady

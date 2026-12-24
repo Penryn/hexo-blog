@@ -157,12 +157,17 @@ test('generated Waline comments use the upstream ESM client and retained server'
   assert.doesNotMatch(comments, /qiuniu\.phlin\.cn\/static\/waline\.js/);
 });
 
-test('generated Live2D config retains the Qiniu model and degradation policy', () => {
+test('generated pet uses the local atlas and retains degradation policy', () => {
   const sandbox = { window: {} };
   vm.runInNewContext(read('public/live2d-config.js'), sandbox);
   const live2d = sandbox.window.__oml2d_runtime_config;
 
-  assert.equal(live2d.option.models[0].path, 'https://qiuniu.phlin.cn/blog/Focalors.model3.json');
+  assert.equal(live2d.option.models, undefined);
+  assert.equal(live2d.CDN, undefined);
+  assert.ok(read('public/js/live2d-loader.js').includes('/img/furina/spritesheet.webp'));
+  assert.ok(read('public/js/furina-pet.js').includes('mountFurina'));
+  const atlas = 'img/furina/spritesheet.webp';
+  assert.deepEqual(fs.readFileSync(path.join(root,'public',atlas)), fs.readFileSync(path.join(root,'source',atlas)));
   assert.equal(live2d.degrade.disableOnReducedMotion, true);
   assert.equal(live2d.degrade.disableOnSaveData, true);
   assert.equal(live2d.degrade.startOnInteraction, true);
