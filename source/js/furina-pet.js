@@ -3,7 +3,6 @@ window.mountFurina = function (atlas, statusKey, config) {
   'use strict';
   const behavior = config.behavior || {};
   const tips = config.dialogue || {};
-  const quietAfter = behavior.quietAfter ?? 90000;
   const host = document.createElement('div');
   host.id = 'furina-pet';
   const root = host.attachShadow({ mode: 'open' });
@@ -36,18 +35,10 @@ window.mountFurina = function (atlas, statusKey, config) {
       :host(.peeking) #wake{pointer-events:auto}
       :host(.peeking) nav{visibility:hidden!important}
       [hidden]{display:none!important}
-      @media(max-width:767px){
-        :host{right:8px;bottom:calc(12px + env(safe-area-inset-bottom));line-height:0;
-          padding-bottom:env(safe-area-inset-bottom);-webkit-touch-callout:none;}
-        #wake{width:44px;height:50px}
-        canvas{width:88px;height:auto;touch-action:auto}
-        :host(.reading) canvas{width:80px}
-        :host(.quiet) canvas{opacity:.65}
-        nav{position:absolute;width:168px;visibility:hidden;pointer-events:none}
-        :host(.menu) nav,nav:focus-within{opacity:1;visibility:visible;pointer-events:auto}
-        nav button{min-height:44px}
-        aside{width:min(185px,90vw);font-size:12px;max-height:35vh;overflow:hidden}
-      }
+      :host(.mobile) section{display:none}
+      :host(.mobile) #wake{width:44px;height:50px;top:auto;bottom:max(96px,calc(env(safe-area-inset-bottom) + 72px));
+        left:env(safe-area-inset-left,0px);pointer-events:none;cursor:default}
+      :host(.mobile) #wake canvas{cursor:default;pointer-events:none}
       @media(prefers-reduced-motion:reduce){:host{display:none}}
     </style>
     <aside hidden></aside>
@@ -60,56 +51,13 @@ window.mountFurina = function (atlas, statusKey, config) {
   const bubble = find('aside');
   const controller = new AbortController();
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: controller.signal });
-  const mobile = matchMedia('(max-width:767px)');
+  const mobile = matchMedia('(max-width:767px), (hover:none) and (pointer:coarse)');
   const media = matchMedia('(prefers-reduced-motion:reduce)');
-  let holdTimer, tapTimer, scrollTimer, quietTimer, touch, lastScroll = scrollY;
-  const menu = find('nav');
-  const storageKey = 'furina:mobile';
-  function remember() {
-    if (!mobile.matches) return;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({
-        left: host.offsetLeft < innerWidth / 2, y: host.offsetTop / innerHeight, pinned
-      }));
-    } catch {}
-  }
-  function dock() {
-    stopTravel();
-    const pos = beginMotion();
-    const end = pos.x < (pos.right + 4) / 2 ? 4 : pos.right;
-    const start = pos.x;
-    const then = performance.now();
-    moving = true;
-    function slide(now) {
-      const t = Math.min(1, Math.max(0, now - then) / 240);
-      moveTo(end + (start - end) * (1 - t) ** 3, pos.y);
-      if (t < 1) travelFrame = requestAnimationFrame(slide);
-      else { stopTravel(); remember(); }
-    }
-    travelFrame = requestAnimationFrame(slide);
-  }
-  function popup(node) {
-    node.style.left = Math.max(6 - host.offsetLeft,
-      Math.min(0, innerWidth - host.offsetLeft - node.offsetWidth - 6)) + 'px';
-    const below = host.offsetTop < node.offsetHeight + 10;
-    node.style.top = below ? '100%' : 'auto';
-    node.style.bottom = below ? 'auto' : '100%';
-  }
-  function closeMenu() { host.classList.remove('menu'); }
-  function wakeActivity() {
-    if (!mobile.matches) return;
-    host.classList.remove('quiet');
-    clearTimeout(quietTimer);
-    if (!(quietAfter > 0)) return;
-    quietTimer = setTimeout(() => {
-      if (!drag) host.classList.add('quiet');
-    }, quietAfter);
-  }
   let sleeping = false;
   try { sleeping = localStorage.getItem(statusKey) === 'sleep'; } catch {}
   let timer, quoteTimer, hideTimer, drag, direction, nextReaction = 0;
   let action = 0, frame = 0, lastMove = 0, lastCopy = -Infinity;
-  const active = () => !host.hidden && !sleeping && !document.hidden && !media.matches && host.isConnected;
+  const active = () => !mobile.matches && !host.hidden && !sleeping && !document.hidden && !media.matches && host.isConnected;
   const lengths = [6,8,8,4,5,8,6,6,6];
   const delays = [160,85,85,170,125,165,230,145,210];
 
@@ -224,8 +172,7 @@ window.mountFurina = function (atlas, statusKey, config) {
       }
       moveTo(x, y);
       if (flying ? grounded && Math.abs(vx) < 12 : distance <= 0) {
-        if (flying && mobile.matches) dock();
-        else stopTravel();
+        stopTravel();
         return;
       }
       travelFrame = requestAnimationFrame(advance);
@@ -235,20 +182,14 @@ window.mountFurina = function (atlas, statusKey, config) {
 
   function wander() {
     roamTimer = setTimeout(wander, 9000 + Math.random() * 12000);
-    if (scrollTimer || !active() || pinned || drag || moving || action || !bubble.hidden ||
-        host.classList.contains('menu') || host.classList.contains('quiet') || touch || (!mobile.matches && host.matches(':hover')) || root.activeElement?.matches(':focus-visible')) return;
+    if (!active() || pinned || drag || moving || action || !bubble.hidden ||
+        host.matches(':hover') || root.activeElement?.matches(':focus-visible')) return;
     const x = host.offsetLeft;
     const width = host.offsetWidth;
     const article = document.querySelector('.post-content') || document.querySelector('#board');
     const rect = article && article.getBoundingClientRect();
     const reading = rect && rect.top < innerHeight - 100 && rect.bottom > 0;
     let left = 12, right = innerWidth - width - 44;
-    if (mobile.matches) {
-      if (reading) { dock(); return; }
-      const dx = x < innerWidth / 2 ? (x < 30 ? 52 : 4 - x) : (x > innerWidth - width - 30 ? -52 : innerWidth - width - 4 - x);
-      travel(Math.sign(dx) * 64, 0, Math.abs(dx));
-      return;
-    }
     if (reading) {
       if (x + width / 2 < innerWidth / 2) right = rect.left - width - 6;
       else left = rect.right + 6;
@@ -270,7 +211,6 @@ window.mountFurina = function (atlas, statusKey, config) {
   }
   find('#roam').onclick = () => {
     pinned = !pinned;
-    remember();
     stopTravel();
     find('#roam').textContent = pinned ? '漫游' : '停驻';
   };
@@ -301,79 +241,9 @@ window.mountFurina = function (atlas, statusKey, config) {
     if (!action && changed) play(0);
   }
   listen(window, 'pointermove', e => {
-    if (e.pointerType !== 'touch' || !touch) track(e);
+    if (e.pointerType !== 'touch') track(e);
   });
-  listen(window, 'pointerdown', e => {
-    if (!mobile.matches || !active()) return;
-    wakeActivity();
-    if (!e.composedPath().includes(menu)) closeMenu();
-    if (e.pointerType === 'touch' && e.target !== host) track(e);
-  });
-  // Leave the browser in charge of scrolling until a stationary long press.
-  canvas.addEventListener('touchstart', e => {
-    if (!mobile.matches || !active()) return;
-    if (e.touches.length !== 1) { cancelTouch(); return; }
-    stopTravel();
-    bubble.hidden = true;
-    const t = e.touches[0];
-    touch = { x:t.clientX, y:t.clientY, last:t.clientX, lastY:t.clientY,
-      dx:t.clientX-host.offsetLeft, dy:t.clientY-host.offsetTop, time:e.timeStamp };
-    holdTimer = setTimeout(() => {
-      direction = null;
-      drag = touch;
-      host.classList.add('menu');
-      popup(menu);
-    }, 380);
-  }, { passive:true });
-  canvas.addEventListener('touchmove', e => {
-    if (!touch) return;
-    const t = e.touches[0];
-    if (!drag) {
-      if (Math.hypot(t.clientX-touch.x,t.clientY-touch.y)>7) cancelTouch();
-      return;
-    }
-    if (behavior.draggable === false) return;
-    if (!e.cancelable) { cancelTouch(); return; }
-    e.preventDefault();
-    if (!drag.moved && Math.hypot(t.clientX-touch.x,t.clientY-touch.y)<5) return;
-    closeMenu();
-    track({clientX:t.clientX, clientY:t.clientY, timeStamp:e.timeStamp});
-  }, { passive:false });
-  function cancelTouch() {
-    clearTimeout(holdTimer);
-    if (touch && drag) { commitMotion(); drag = null; closeMenu(); play(0); }
-    touch = null;
-  }
-  canvas.ontouchcancel = cancelTouch;
-  canvas.oncontextmenu = e => { if (mobile.matches) e.preventDefault(); };
-  canvas.addEventListener('touchend', e => {
-    if (!touch) return;
-    if (e.cancelable) e.preventDefault();
-    clearTimeout(holdTimer);
-    touch = null;
-    if (!drag) {
-      if (tapTimer) {
-        clearTimeout(tapTimer);
-        tapTimer = null;
-        react(6);
-      } else {
-        tapTimer = setTimeout(() => { tapTimer = null; react(4); }, 260);
-      }
-      return;
-    }
-    if (drag.moved) {
-      canvas.onpointerup(e);
-      suppressClick = false;
-      if (!moving) dock();
-    }
-    drag = null;
-  }, { passive:false });
-  menu.addEventListener('click', closeMenu);
-  function readingMode() {
-    const rect = document.querySelector('.post-content')?.getBoundingClientRect();
-    host.classList.toggle('reading', !!rect && rect.top < innerHeight && rect.bottom > 0);
-  }
-  // Keep the full-size layout in place so returning from the edge never loses the drag position.
+
   // Blog atlas extension: wave row columns 4–7 hold left/right open and closed eyes.
   const portrait = find('#wake canvas').getContext('2d');
   let blinkTimer;
@@ -389,39 +259,18 @@ window.mountFurina = function (atlas, statusKey, config) {
     clearTimeout(blinkTimer);
     const wake = find('#wake');
     if (show) {
-      const left = host.offsetLeft + host.offsetWidth / 2 < innerWidth / 2;
+      const left = mobile.matches || host.offsetLeft + host.offsetWidth / 2 < innerWidth / 2;
       host.classList.toggle('left-edge', left);
       blink(left);
-      const height = mobile.matches ? 50 : 63;
       const center = host.offsetTop + host.offsetHeight / 2;
-      wake.style.top = Math.max(4, Math.min(innerHeight - height - 12, center - height / 2)) + 'px';
+      wake.style.top = mobile.matches ? '' : Math.max(4, Math.min(innerHeight - 75, center - 31.5)) + 'px';
     }
     host.classList.toggle('peeking', show);
     wake.hidden = !show;
   }
 
-  function returnFromEdge() {
-    clearTimeout(scrollTimer);
-    scrollTimer = null;
-    peek(false);
-    readingMode();
-    if (behavior.roam !== false && !pinned) dock();
-  }
-
-  listen(window, 'scroll', () => {
-    if (!mobile.matches || !active() || drag) return;
-    const delta = Math.abs(scrollY - lastScroll);
-    lastScroll = scrollY;
-    if (delta < 12 && !scrollTimer) { readingMode(); return; }
-    stopTravel();
-    closeMenu();
-    bubble.hidden = true;
-    if (!scrollTimer) peek(true);
-    clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(returnFromEdge, 550);
-  });
   canvas.onpointerdown = e => {
-    if (behavior.draggable === false || e.button || drag || e.pointerType === 'touch') return;
+    if (!active() || behavior.draggable === false || e.button || drag || e.pointerType === 'touch') return;
     stopTravel();
     canvas.setPointerCapture(e.pointerId);
     direction = null;
@@ -430,7 +279,6 @@ window.mountFurina = function (atlas, statusKey, config) {
       dx:e.clientX-host.offsetLeft, dy:e.clientY-host.offsetTop };
   };
   canvas.onlostpointercapture = () => {
-    if (touch) return;
     if (drag && drag.moved && !moving) { commitMotion(); play(0); }
     drag = null;
   };
@@ -465,11 +313,11 @@ window.mountFurina = function (atlas, statusKey, config) {
     }
   });
   listen(window, 'resize', () => {
-    closeMenu();
+    if (mobile.matches) return;
     bubble.hidden = true;
     stopTravel();
     if (host.style.left) place(host.offsetLeft, host.offsetTop);
-    if (sleeping || scrollTimer) peek(true);
+    if (sleeping) peek(true);
   });
 
   // Original lines grouped by scene. Draw without replacement within each scene.
@@ -496,8 +344,7 @@ window.mountFurina = function (atlas, statusKey, config) {
   };
   const bags = new Map();
   function speak(scene) {
-    if (tips.enabled === false || !active() || drag || moving || scrollTimer ||
-        host.classList.contains('menu') || host.classList.contains('quiet')) return;
+    if (tips.enabled === false || !active() || drag || moving) return;
     const pool = lines[scene];
     let bag = bags.get(scene);
     if (!bag?.length) {
@@ -512,7 +359,6 @@ window.mountFurina = function (atlas, statusKey, config) {
     bubble.style.top = host.offsetTop < 150 ? '100%' : 'auto';
     bubble.style.bottom = host.offsetTop < 150 ? 'auto' : '100%';
     bubble.hidden = false;
-    if (mobile.matches) popup(bubble);
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => { bubble.hidden = true; }, 6500);
   }
@@ -527,10 +373,7 @@ window.mountFurina = function (atlas, statusKey, config) {
     speak('chat');
   }
   function pause() {
-    [holdTimer,tapTimer,scrollTimer,quietTimer].forEach(clearTimeout);
-    touch = tapTimer = scrollTimer = null;
     peek(false);
-    closeMenu();
     clearTimeout(timer);
     clearTimeout(hideTimer);
     commitMotion();
@@ -546,21 +389,11 @@ window.mountFurina = function (atlas, statusKey, config) {
     pause();
     host.hidden = config.mobile === false && mobile.matches;
     if (host.hidden) return;
-    host.classList.remove('quiet');
-    if (sleeping) peek(true);
+    host.classList.toggle('mobile', mobile.matches);
+    find('#wake').disabled = mobile.matches;
+    if (mobile.matches || sleeping) peek(true);
     if (!active()) return;
     if (host.style.left) place(host.offsetLeft, host.offsetTop);
-    if (mobile.matches) {
-      readingMode();
-      wakeActivity();
-      let saved;
-      try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
-      if (saved && Number.isFinite(saved.y)) {
-        pinned = !!saved.pinned;
-        find('#roam').textContent = pinned ? '漫游' : '停驻';
-        place(saved.left ? 4 : innerWidth, saved.y * innerHeight);
-      }
-    }
     play(3);
     if (behavior.roam !== false) roamTimer = setTimeout(wander, 5000);
     if (tips.enabled !== false) quoteTimer = setInterval(() => { if (bubble.hidden && !action) chat(); }, tips.interval > 0 ? tips.interval : 60000);
@@ -572,17 +405,11 @@ window.mountFurina = function (atlas, statusKey, config) {
   }
   find('#roam').hidden = behavior.roam === false;
   find('#quote').hidden = tips.enabled === false;
-  find('#quote').onclick = () => { closeMenu(); wakeActivity(); chat(); };
+  find('#quote').onclick = chat;
   find('#sleep').onclick = () => sleep(true);
   find('#wake').onclick = () => {
-    if (sleeping) sleep(false);
-    else {
-      clearTimeout(scrollTimer);
-      scrollTimer = null;
-      peek(false);
-      wakeActivity();
-      play(3);
-    }
+    if (mobile.matches) return;
+    sleep(false);
     speak('wake');
   };
   listen(document, 'visibilitychange', refresh);

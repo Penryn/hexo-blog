@@ -78,7 +78,7 @@
   }
   function shouldLoad() {
     if (cfg.enabled === false || !readUserEnabled()) return false;
-    if (cfg.mobile === false && window.innerWidth < 768) return false;
+    if (cfg.mobile === false && (window.innerWidth < 768 || window.matchMedia?.('(hover:none) and (pointer:coarse)').matches)) return false;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     if (conn?.saveData) return false;

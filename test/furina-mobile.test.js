@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 
-function mount(config = {}) {
+function mount(config = {}, small = false) {
   const timers = new Map(), classes = new Set(), nodes = {}, frames = [], storage = new Map();
   const target = () => ({style:{}, addEventListener(name, fn) { this[name] = fn; }});
   const find = key => nodes[key] ??= target();
@@ -33,87 +33,51 @@ function mount(config = {}) {
     pending = null;
     next?.(now);
   }
+  const mobile = {...target(),matches:small};
   const context = {window, AbortController, performance:{now:()=>now}, scrollY:0, innerWidth:390, innerHeight:800,
     document:{...target(),createElement:()=>host,querySelector:()=>null,body:{appendChild(){host.isConnected=true;}}},
-    matchMedia:q=>({...target(),matches:q.includes('max-width')}),
+    matchMedia:q=>q.includes('max-width') ? mobile : {...target(),matches:false},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     setTimeout(fn,ms){timers.set(ms,fn);return ms;},clearTimeout:k=>timers.delete(k),
     setInterval(fn,ms){timers.set(ms,fn);return ms;},clearInterval:k=>timers.delete(k),requestAnimationFrame(fn){pending=fn; return 1;},cancelAnimationFrame(){pending=null;}
   };
   vm.runInNewContext(fs.readFileSync('source/js/furina-pet.js','utf8'), context);
   window.mountFurina({},'status',config);
-  function fire(name,x,time=0,y=650) {
-    let prevented=false;
-    canvas[name]({touches:[{clientX:x,clientY:y}], timeStamp:time,cancelable:true,
-      preventDefault(){prevented=true;}});
-    return prevented;
-  }
-  return {portraits,step,find,fire,frames,classes,host,timers,storage,context};
+  return {portraits,step,find,mobile,frames,classes,host,timers,storage,context};
 }
 
-test('swiping before the hold threshold leaves native scrolling enabled',()=>{
-  const {fire,timers,context,classes,find}=mount();
-  fire('touchstart',320);
-  assert.equal(fire('touchmove',290),false);
-  assert.equal(timers.has(380),false);
-  context.scrollY=100;
-  context.window.scroll();
-  assert.ok(classes.has('peeking'));
-  assert.ok(!classes.has('left-edge'));
-  assert.equal(find('#wake').hidden,false);
-  timers.get(550)();
+test('mobile stays on the left edge with no controls or page gesture handlers',()=>{
+  const {host,classes,find,frames,portraits,context,timers,mobile}=mount({},true);
+  assert.ok(classes.has('mobile') && classes.has('left-edge') && classes.has('peeking'));
+  assert.equal(find('#wake').disabled,true);
+  assert.equal(find('canvas').touchstart,undefined);
+  assert.equal(context.window.scroll,undefined);
+  find('#wake').onclick();
+  context.document.copy();
+  context.window.resize();
+  assert.deepEqual(frames,[]);
+  assert.deepEqual(portraits,[4]);
+  assert.equal(timers.size,1);
+  mobile.matches=false;
+  mobile.change();
   assert.ok(!classes.has('peeking'));
-  assert.equal(find('#wake').hidden,true);
+  assert.equal(find('#wake').disabled,false);
+  assert.equal(frames[0],3);
+  mobile.matches=true;
+  mobile.change();
+  assert.ok(classes.has('peeking'));
+  assert.equal(timers.size,1);
 });
 
-test('long press opens controls and a slow drag docks on the chosen side',()=>{
-  const {step,fire,timers,classes,host,storage}=mount();
-  fire('touchstart',320);
-  timers.get(380)();
-  assert.ok(classes.has('menu'));
-  assert.equal(fire('touchmove',95,750),true);
-  assert.ok(!classes.has('menu'));
-  fire('touchend',95,950);
-  for(let i=0;i<16;i++) step(16);
-  assert.equal(host.style.left,'4px');
-  assert.ok(JSON.parse(storage.get('furina:mobile')).left);
-});
-
-test('single tap jumps and a double tap replaces the pending jump with a gift',()=>{
-  const {fire,frames,timers}=mount();
-  function tap(){fire('touchstart',320);fire('touchend',320);}
-  tap(); timers.get(260)();
-  assert.equal(frames.at(-1),4);
-  tap(); tap();
-  assert.equal(frames.at(-1),6);
-  assert.equal(timers.has(260),false);
-});
-
-test('disabled behaviors keep the menu usable without timers or dragging', () => {
-  const {find,fire,classes,timers,host} = mount({
-    behavior:{roam:false,draggable:false,quietAfter:0},
-    dialogue:{enabled:false}
-  });
+test('disabled controls do not schedule their timers',()=>{
+  const {find,timers}=mount({behavior:{roam:false},dialogue:{enabled:false}});
   assert.ok(find('#roam').hidden && find('#quote').hidden);
-  for (const delay of [5000,60000,90000]) assert.ok(!timers.has(delay));
-  fire('touchstart',320);
-  timers.get(380)();
-  assert.ok(classes.has('menu'));
-  assert.equal(fire('touchmove',95,750),false);
-  fire('touchend',95,950);
-  assert.equal(host.style.left,undefined);
+  assert.ok(!timers.has(5000) && !timers.has(60000));
 });
 
-test('manual quote closes the long-press menu and respects custom intervals', async () => {
-  const {find,context,fire,timers,classes} = mount({
-    behavior:{quietAfter:12000}, dialogue:{interval:31000}
-  });
-  assert.ok(timers.has(12000) && timers.has(31000));
-  fire('touchstart',320);
-  timers.get(380)();
-  fire('touchend',320,500);
-  await find('#quote').onclick();
-  assert.ok(!classes.has('menu'));
+test('manual dialogue respects custom intervals',()=>{
+  const {find,timers}=mount({dialogue:{interval:31000}});
+  assert.ok(timers.has(31000));
   const seen = new Set();
   for (let i=0;i<10;i++) {
     seen.add(find('aside').textContent);
@@ -126,7 +90,7 @@ test('manual quote closes the long-press menu and respects custom intervals', as
 });
 
 test('mobile off hides the pet and skips animation timers', () => {
-  const {host,timers} = mount({mobile:false});
+  const {host,timers} = mount({mobile:false},true);
   assert.ok(host.hidden);
   assert.equal(timers.size,0);
 });
@@ -146,16 +110,19 @@ test('copy and gift reactions use local lines and honor dialogue.enabled', () =>
 
 test('a flick keeps momentum across a noisy last sample and lands consistently',()=>{
   function simulate(hz) {
-    const {step,fire,timers,host}=mount();
-    fire('touchstart',320);
-    timers.get(380)();
-    fire('touchmove',300,400,610);
-    fire('touchmove',278,420,580);
-    fire('touchmove',256,440,550);
-    fire('touchmove',256,442,550);
-    fire('touchend',256,448);
+    const {step,find,context,host}=mount();
+    const canvas=find('canvas');
+    canvas.setPointerCapture=()=>{};
+    const pointer=(clientX,clientY,timeStamp)=>({clientX,clientY,timeStamp,pointerId:1,pointerType:'mouse'});
+    canvas.onpointerdown(pointer(320,650,390));
+    context.window.pointermove(pointer(300,610,400));
+    context.window.pointermove(pointer(278,580,420));
+    context.window.pointermove(pointer(256,550,440));
+    context.window.pointermove(pointer(256,550,442));
+    canvas.onpointerup(pointer(256,550,448));
+    canvas.onlostpointercapture();
     step(1000/hz);
-    host.pointerenter();
+
     for(let i=1;i<hz/2;i++) step(1000/hz);
     const pos=host.style.translate.split(' ').map(parseFloat);
     assert.ok(pos[1] < -250);

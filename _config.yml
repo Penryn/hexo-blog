@@ -178,7 +178,6 @@ SitePet:
   behavior:
     roam: true
     draggable: true
-    quietAfter: 90000 # 移动端无操作后进入安静模式，0 关闭
   dialogue:
     enabled: true
     interval: 60000
