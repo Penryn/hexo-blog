@@ -77,7 +77,7 @@ test('single tap jumps and a double tap replaces the pending jump with a gift',(
 test('disabled behaviors keep the menu usable without timers or dragging', () => {
   const {find,fire,classes,timers,host} = mount({
     behavior:{roam:false,draggable:false,quietAfter:0},
-    quote:{enabled:false}
+    dialogue:{enabled:false}
   });
   assert.ok(find('#roam').hidden && find('#quote').hidden);
   for (const delay of [5000,60000,90000]) assert.ok(!timers.has(delay));
@@ -91,20 +91,40 @@ test('disabled behaviors keep the menu usable without timers or dragging', () =>
 
 test('manual quote closes the long-press menu and respects custom intervals', async () => {
   const {find,context,fire,timers,classes} = mount({
-    behavior:{quietAfter:12000}, quote:{interval:31000,source:'hitokoto'}
+    behavior:{quietAfter:12000}, dialogue:{interval:31000}
   });
-  context.window.SitePetHookRegistry = {resolveOptionHook:name=>()=>name};
   assert.ok(timers.has(12000) && timers.has(31000));
   fire('touchstart',320);
   timers.get(380)();
   fire('touchend',320,500);
   await find('#quote').onclick();
   assert.ok(!classes.has('menu'));
-  assert.equal(find('aside').textContent,'hitokoto');
+  const seen = new Set();
+  for (let i=0;i<10;i++) {
+    seen.add(find('aside').textContent);
+    find('#quote').onclick();
+  }
+  assert.equal(seen.size,10);
+  find('#sleep').onclick();
+  find('#wake').onclick();
+  assert.match(find('aside').textContent,/第二幕|幕布/);
 });
 
 test('mobile off hides the pet and skips animation timers', () => {
   const {host,timers} = mount({mobile:false});
   assert.ok(host.hidden);
   assert.equal(timers.size,0);
+});
+
+test('copy and gift reactions use local lines and honor dialogue.enabled', () => {
+  const {context,find}=mount();
+  context.document.copy();
+  assert.match(find('aside').textContent,/台词|排练|提词本/);
+  const click = find('canvas').parentElement.onclick;
+  click({detail:1});
+  click({detail:1});
+  assert.match(find('aside').textContent,/奶油|首演|勋章/);
+  const silent = mount({dialogue:{enabled:false}});
+  silent.context.document.copy();
+  assert.equal(silent.find('aside').hidden,true);
 });

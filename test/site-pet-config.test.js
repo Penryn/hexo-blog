@@ -48,31 +48,30 @@ function loadRouteGenerator() {
   };
 }
 
-test('clean build emits a data-only SitePet runtime config with a named message hook', () => {
+test('clean build emits a data-only SitePet runtime config with local dialogue', () => {
   const generated = read('public/site-pet-config.js');
   const context = { window: {} };
   vm.runInNewContext(generated, context);
 
-  assert.equal(context.window.__sitePetConfig.quote.source, 'hitokoto');
+  assert.equal(context.window.__sitePetConfig.dialogue.enabled, true);
   assertDataOnly(context.window.__sitePetConfig);
   assert.doesNotMatch(generated, /live2d:hitokoto:cache:v6/);
   assert.doesNotMatch(generated, /new Function/);
   assert.doesNotMatch(generated, /eval\s*\(/);
 });
 
-test('generated pages load the Hitokoto hook and registry before the SitePet loader', () => {
+test('generated pages load local pet scripts without external quotes', () => {
   const html = read('public/index.html');
   const sources = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)]
     .map(match => match[1]);
+  assert.doesNotMatch(html, /hitokoto|site-pet-hook-registry/);
   const expectedOrder = [
-    '/js/site-pet-hitokoto.js',
-    '/js/site-pet-hook-registry.js',
     '/js/site-pet-hooks.js',
     '/site-pet-config.js',
     '/js/site-pet-loader.js'
   ];
 
-  const start = html.search(/window\.addEventListener\(["']load["'],\s*function\s*\(\)\s*\{[^<]*site-pet-hitokoto/);
+  const start = html.search(/window\.addEventListener\(["']load["'],\s*function\s*\(\)\s*\{[^<]*site-pet-hooks/);
   assert.ok(start >= 0, 'pet scripts must wait for page load');
   let previous = start;
   for (const source of expectedOrder) {
@@ -184,7 +183,7 @@ test('the SitePet config route accepts null-prototype data maps', () => {
   const route = loadRouteGenerator();
   const idleTips = Object.assign(Object.create(null), {
     fallbackMessages: ['plain data'],
-    messageHook: 'hitokoto'
+    messageHook: 'local'
   });
   const tips = Object.assign(Object.create(null), { idleTips });
   const option = Object.assign(Object.create(null), { tips });
@@ -194,7 +193,7 @@ test('the SitePet config route accepts null-prototype data maps', () => {
   const context = { window: {} };
   vm.runInNewContext(output.data, context);
 
-  assert.equal(context.window.__sitePetConfig.option.tips.idleTips.messageHook, 'hitokoto');
+  assert.equal(context.window.__sitePetConfig.option.tips.idleTips.messageHook, 'local');
   assert.deepEqual(
     Array.from(context.window.__sitePetConfig.option.tips.idleTips.fallbackMessages),
     ['plain data']

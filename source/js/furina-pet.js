@@ -2,7 +2,7 @@
 window.mountFurina = function (atlas, statusKey, config) {
   'use strict';
   const behavior = config.behavior || {};
-  const tips = config.quote || {};
+  const tips = config.dialogue || {};
   const quietAfter = behavior.quietAfter ?? 90000;
   const host = document.createElement('div');
   host.id = 'furina-pet';
@@ -37,7 +37,7 @@ window.mountFurina = function (atlas, statusKey, config) {
     </style>
     <aside hidden></aside>
     <section><button title="点一点，或拖动芙宁娜" aria-label="和芙宁娜互动"><canvas width="192" height="208"></canvas></button>
-    <nav><button id="roam">停驻</button><button id="quote">下一句</button><button id="sleep">休息</button></nav></section>
+    <nav><button id="roam">停驻</button><button id="quote">聊聊</button><button id="sleep">休息</button></nav></section>
     <button id="wake" hidden>唤醒芙宁娜</button>`;
   const find = selector => root.querySelector(selector);
   const canvas = find('canvas');
@@ -82,7 +82,7 @@ window.mountFurina = function (atlas, statusKey, config) {
   let sleeping = false;
   try { sleeping = localStorage.getItem(statusKey) === 'sleep'; } catch {}
   let timer, quoteTimer, hideTimer, drag, direction, nextReaction = 0;
-  let action = 0, frame = 0, lastMove = 0, lastCopy = 0;
+  let action = 0, frame = 0, lastMove = 0, lastCopy = -Infinity;
   const active = () => !host.hidden && !sleeping && !document.hidden && !media.matches && host.isConnected;
   const lengths = [6,8,8,4,5,8,6,6,6];
   const delays = [160,85,85,170,125,165,230,145,210];
@@ -202,7 +202,9 @@ window.mountFurina = function (atlas, statusKey, config) {
     const target = left + Math.random() * (right - left);
     const delta = Math.max(-360, Math.min(360, target - x));
     if (Math.abs(delta) < 32 || (x >= left && x <= right && Math.random() < 0.28)) {
-      play(Math.random() < 0.5 ? 6 : 8);
+      const row = Math.random() < 0.5 ? 6 : 8;
+      play(row);
+      if (row === 8 && Math.random() < 0.25) speak('review');
     } else {
       travel(Math.sign(delta) * 104, 0, Math.abs(delta));
     }
@@ -297,9 +299,9 @@ window.mountFurina = function (atlas, statusKey, config) {
       if (tapTimer) {
         clearTimeout(tapTimer);
         tapTimer = null;
-        play(6);
+        react(6);
       } else {
-        tapTimer = setTimeout(() => { tapTimer = null; play(4); }, 260);
+        tapTimer = setTimeout(() => { tapTimer = null; react(4); }, 260);
       }
       return;
     }
@@ -349,7 +351,7 @@ window.mountFurina = function (atlas, statusKey, config) {
   };
   canvas.parentElement.onclick = e => {
     if (e.detail && suppressClick) { suppressClick = false; return; }
-    play([4,6,3,5][nextReaction++ % 4]);
+    react([4,6,3,5][nextReaction++ % 4]);
   };
   let suppressClick = false;
   canvas.onpointerup = e => {
@@ -364,7 +366,7 @@ window.mountFurina = function (atlas, statusKey, config) {
   listen(document, 'copy', () => {
     if (active() && !drag && !moving && performance.now() - lastCopy > 1500) {
       lastCopy = performance.now();
-      play(7);
+      react(7);
     }
   });
   listen(window, 'resize', () => {
@@ -374,13 +376,42 @@ window.mountFurina = function (atlas, statusKey, config) {
     if (host.style.left) place(host.offsetLeft, host.offsetTop);
   });
 
-  async function quote() {
-    if (host.classList.contains('menu') || !active() || drag || moving || scrollTimer || host.classList.contains('quiet')) return;
-    const hook = window.SitePetHookRegistry?.resolveOptionHook(tips.source || 'hitokoto');
-    let text;
-    try { if (hook) text = await hook(); } catch {}
-    if (host.classList.contains('menu') || !active() || drag || moving || scrollTimer || host.classList.contains('quiet')) return;
-    bubble.textContent = text || '下一场演出就要开始啦！';
+  // Original lines grouped by scene. Draw without replacement within each scene.
+  const lines = {
+    chat: [
+      '嘘，听见了吗？枫丹的雨正好落在第三拍上。',
+      '今天的茶会只请了两位。你，我。海薇玛夫人算主办方。',
+      '我把最好的一块蛋糕留给你了。唔……草莓原本就只有半颗。',
+      '看见我的帽子了吗？刚才谢幕时，它比我多鞠了一躬。',
+      '你读得这么入神，害我也想知道下一段写了什么。',
+      '在欧庇克莱歌剧院，连停顿都得排练。比如现在……好，轮到你鼓掌了！',
+      '乌瑟勋爵说这儿太安静。可我觉得，有人陪着看书就很好。',
+      '今天不演大明星了。往旁边挪一点，让我也看看。',
+      '要是让谢贝蕾妲小姐翻页，这本书大概要换成防水的。',
+      '散场后别急着走。空荡荡的剧场里，唱给一个人听也很不错。'
+    ],
+    wave: ['前排那位观众，没错，就是你！这里给你留了座。','小声点，我是偷偷溜出来陪你读书的。'],
+    jump: ['锵锵！这次落地，裙摆一丝都没乱！','再高一点，就能碰到舞台上那盏星星灯了。'],
+    gift: ['给你的。回去再拆，奶油可经不起这么晃！','打开看看？是明晚首演的票。第一排，正中间！','这枚小小的勋章，颁给一直陪我到散场的人。'],
+    cry: ['呜……我刚把最后一口蛋糕让出去了。','等、等一下！这场哭戏还没喊停吗？'],
+    copy: ['台词抄好啦。接下来，换你上台试试？','这一段我记下了，排练的时候可别漏掉！','嘘，提词本藏在这里，别让观众发现。'],
+    review: ['让我瞧瞧……这个逗号后面，得留半拍才够精彩。','拿近一点。咦，这段我居然一口气读完了！'],
+    wake: ['谁说我睡着了？我只是在等第二幕的灯光。','幕布拉开了吗？快，帮我看看帽子戴正了没有！']
+  };
+  const bags = new Map();
+  function speak(scene) {
+    if (tips.enabled === false || !active() || drag || moving || scrollTimer ||
+        host.classList.contains('menu') || host.classList.contains('quiet')) return;
+    const pool = lines[scene];
+    let bag = bags.get(scene);
+    if (!bag?.length) {
+      bag = pool.slice();
+      bags.set(scene, bag);
+    }
+    const choices = bag.filter(line => line !== bubble.textContent);
+    const line = choices[Math.floor(Math.random() * choices.length)] || bag[0];
+    bag.splice(bag.indexOf(line), 1);
+    bubble.textContent = line;
     bubble.style.right = host.offsetLeft < 70 ? 'auto' : '0';
     bubble.style.top = host.offsetTop < 150 ? '100%' : 'auto';
     bubble.style.bottom = host.offsetTop < 150 ? 'auto' : '100%';
@@ -388,7 +419,16 @@ window.mountFurina = function (atlas, statusKey, config) {
     if (mobile.matches) popup(bubble);
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => { bubble.hidden = true; }, 6500);
-    if (!action) play(8);
+  }
+
+  function react(row) {
+    play(row);
+    speak({3:'wave', 4:'jump', 5:'cry', 6:'gift', 7:'copy', 8:'review'}[row]);
+  }
+
+  function chat() {
+    if (!action && !moving && !drag) play(3);
+    speak('chat');
   }
   function pause() {
     [holdTimer,tapTimer,scrollTimer,quietTimer].forEach(clearTimeout);
@@ -426,7 +466,7 @@ window.mountFurina = function (atlas, statusKey, config) {
     }
     play(3);
     if (behavior.roam !== false) roamTimer = setTimeout(wander, 5000);
-    if (tips.enabled !== false) quoteTimer = setInterval(quote, tips.interval > 0 ? tips.interval : 60000);
+    if (tips.enabled !== false) quoteTimer = setInterval(() => { if (bubble.hidden && !action) chat(); }, tips.interval > 0 ? tips.interval : 60000);
   }
   function sleep(value) {
     sleeping = value;
@@ -435,9 +475,9 @@ window.mountFurina = function (atlas, statusKey, config) {
   }
   find('#roam').hidden = behavior.roam === false;
   find('#quote').hidden = tips.enabled === false;
-  find('#quote').onclick = () => { closeMenu(); wakeActivity(); quote(); };
+  find('#quote').onclick = () => { closeMenu(); wakeActivity(); chat(); };
   find('#sleep').onclick = () => sleep(true);
-  find('#wake').onclick = () => sleep(false);
+  find('#wake').onclick = () => { sleep(false); speak('wake'); };
   listen(document, 'visibilitychange', refresh);
   listen(media, 'change', refresh);
   listen(mobile, 'change', refresh);
