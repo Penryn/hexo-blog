@@ -22,22 +22,29 @@ function mount(config = {}) {
     offsetTop:{get:()=>parseFloat(host.style.top)||600}
   });
   const window = target();
-  const context = {window, AbortController, performance, scrollY:0, innerWidth:390, innerHeight:800,
+  let now = 0, pending;
+  function step(dt) {
+    now += dt;
+    const next = pending;
+    pending = null;
+    next?.(now);
+  }
+  const context = {window, AbortController, performance:{now:()=>now}, scrollY:0, innerWidth:390, innerHeight:800,
     document:{...target(),createElement:()=>host,querySelector:()=>null,body:{appendChild(){host.isConnected=true;}}},
     matchMedia:q=>({...target(),matches:q.includes('max-width')}),
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     setTimeout(fn,ms){timers.set(ms,fn);return ms;},clearTimeout:k=>timers.delete(k),
-    setInterval(fn,ms){timers.set(ms,fn);return ms;},clearInterval:k=>timers.delete(k),cancelAnimationFrame(){}
+    setInterval(fn,ms){timers.set(ms,fn);return ms;},clearInterval:k=>timers.delete(k),requestAnimationFrame(fn){pending=fn; return 1;},cancelAnimationFrame(){pending=null;}
   };
   vm.runInNewContext(fs.readFileSync('source/js/furina-pet.js','utf8'), context);
   window.mountFurina({},'status',config);
-  function fire(name,x,time=0) {
+  function fire(name,x,time=0,y=650) {
     let prevented=false;
-    canvas[name]({touches:[{clientX:x,clientY:650}], timeStamp:time,cancelable:true,
+    canvas[name]({touches:[{clientX:x,clientY:y}], timeStamp:time,cancelable:true,
       preventDefault(){prevented=true;}});
     return prevented;
   }
-  return {find,fire,frames,classes,host,timers,storage,context};
+  return {step,find,fire,frames,classes,host,timers,storage,context};
 }
 
 test('swiping before the hold threshold leaves native scrolling enabled',()=>{
@@ -53,13 +60,14 @@ test('swiping before the hold threshold leaves native scrolling enabled',()=>{
 });
 
 test('long press opens controls and a slow drag docks on the chosen side',()=>{
-  const {fire,timers,classes,host,storage}=mount();
+  const {step,fire,timers,classes,host,storage}=mount();
   fire('touchstart',320);
   timers.get(380)();
   assert.ok(classes.has('menu'));
   assert.equal(fire('touchmove',95,750),true);
   assert.ok(!classes.has('menu'));
   fire('touchend',95,950);
+  for(let i=0;i<16;i++) step(16);
   assert.equal(host.style.left,'4px');
   assert.ok(JSON.parse(storage.get('furina:mobile')).left);
 });
@@ -127,4 +135,50 @@ test('copy and gift reactions use local lines and honor dialogue.enabled', () =>
   const silent = mount({dialogue:{enabled:false}});
   silent.context.document.copy();
   assert.equal(silent.find('aside').hidden,true);
+});
+
+test('a flick keeps momentum across a noisy last sample and lands consistently',()=>{
+  function simulate(hz) {
+    const {step,fire,timers,host}=mount();
+    fire('touchstart',320);
+    timers.get(380)();
+    fire('touchmove',300,400,610);
+    fire('touchmove',278,420,580);
+    fire('touchmove',256,440,550);
+    fire('touchmove',256,442,550);
+    fire('touchend',256,448);
+    step(1000/hz);
+    host.pointerenter();
+    for(let i=1;i<hz/2;i++) step(1000/hz);
+    const pos=host.style.translate.split(' ').map(parseFloat);
+    assert.ok(pos[1] < -250);
+    for(let i=0;i<hz*4;i++) step(1000/hz);
+    assert.equal(host.style.top,'700px');
+    assert.equal(host.style.translate,'');
+    return pos;
+  }
+  const a=simulate(60), b=simulate(120);
+  assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<2);
+});
+
+test('mouse release survives hover and can be caught mid-flight',()=>{
+  const {find,host,context,step}=mount();
+  const canvas=find('canvas');
+  canvas.setPointerCapture=()=>{};
+  const pointer=(x,t)=>({pointerType:'mouse',pointerId:1,clientX:x,clientY:650,timeStamp:t});
+  canvas.onpointerdown(pointer(320,0));
+  context.window.pointermove(pointer(300,20));
+  context.window.pointermove(pointer(280,40));
+  canvas.onpointerup(pointer(280,44));
+  canvas.onlostpointercapture();
+  step(16);
+  const before=parseFloat(host.style.translate);
+  host.pointerenter();
+  step(16);
+  assert.ok(parseFloat(host.style.translate)<before);
+  canvas.onpointerdown(pointer(250,80));
+  assert.equal(host.style.translate,'');
+  const x=host.style.left;
+  step(16);
+  assert.equal(host.style.left,x);
 });

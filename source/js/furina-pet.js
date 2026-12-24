@@ -59,8 +59,19 @@ window.mountFurina = function (atlas, statusKey, config) {
     } catch {}
   }
   function dock() {
-    const left = host.offsetLeft + host.offsetWidth / 2 < innerWidth / 2;
-    place(left ? 4 : innerWidth, host.offsetTop);
+    stopTravel();
+    const pos = beginMotion();
+    const end = pos.x < (pos.right + 4) / 2 ? 4 : pos.right;
+    const start = pos.x;
+    const then = performance.now();
+    moving = true;
+    function slide(now) {
+      const t = Math.min(1, Math.max(0, now - then) / 240);
+      moveTo(end + (start - end) * (1 - t) ** 3, pos.y);
+      if (t < 1) travelFrame = requestAnimationFrame(slide);
+      else { stopTravel(); remember(); }
+    }
+    travelFrame = requestAnimationFrame(slide);
   }
   function popup(node) {
     node.style.left = Math.max(6 - host.offsetLeft,
@@ -123,50 +134,83 @@ window.mountFurina = function (atlas, statusKey, config) {
     host.style.bottom = host.style.right = 'auto';
   }
 
+  // Cache layout once per gesture. Translate independently of the scroll-hide transform.
+  let motion, flying = false;
+  function beginMotion() {
+    if (motion) return motion;
+    const x = host.offsetLeft, y = host.offsetTop;
+    host.style.willChange = 'translate';
+    return motion = {x, y, originX:x, originY:y,
+      right:innerWidth - host.offsetWidth - 4, floor:innerHeight - host.offsetHeight - 4};
+  }
+  function moveTo(x, y) {
+    const pos = beginMotion();
+    pos.x = Math.max(4, Math.min(pos.right, x));
+    pos.y = Math.max(4, Math.min(pos.floor, y));
+    host.style.translate = (pos.x - pos.originX) + 'px ' + (pos.y - pos.originY) + 'px';
+  }
+  function commitMotion() {
+    if (!motion) return;
+    place(motion.x, motion.y);
+    motion = null;
+    host.style.translate = host.style.willChange = '';
+  }
+
   let moving = false, pinned = false, travelFrame, roamTimer;
   function stopTravel() {
     cancelAnimationFrame(travelFrame);
+    commitMotion();
+    flying = false;
     if (moving) {
       moving = false;
       play(0);
     }
   }
 
-  // Both walks and throws use viewport coordinates, independent of scroll position.
   function travel(vx, vy, distance) {
-    stopTravel();
+    const {right, floor, x:startX, y:startY} = beginMotion();
+    let x = startX, y = startY;
     moving = true;
-    let x = host.offsetLeft, y = host.offsetTop;
-    const right = innerWidth - host.offsetWidth - 4;
-    const floor = innerHeight - host.offsetHeight - 4;
-    const throwing = distance == null;
+    flying = distance == null;
     let previous = performance.now();
+    let grounded = false;
     play(vx < 0 ? 2 : 1);
     function advance(now) {
-      const dt = Math.min(0.05, (now - previous) / 1000);
+      let remaining = Math.min(0.064, Math.max(0, now - previous) / 1000);
       previous = now;
-      x += vx * dt;
-      if (throwing) {
-        vy += 1700 * dt;
-        y += vy * dt;
+      // Short substeps keep collisions consistent even when the browser drops a frame.
+      while (remaining > 0) {
+        const dt = Math.min(remaining, 1 / 240);
+        remaining -= dt;
+        if (!flying) {
+          const step = Math.min(distance, Math.abs(vx) * dt);
+          x += Math.sign(vx) * step;
+          distance -= step;
+          continue;
+        }
+        const friction = grounded ? 7 : 1.35;
+        const decay = Math.exp(-friction * dt);
+        x += vx * (1 - decay) / friction;
+        vx *= decay;
         if (x < 4 || x > right) {
-          vx *= -0.56;
-          x = Math.max(4, Math.min(right, x));
+          x = x < 4 ? 4 + (4 - x) * 0.54 : right - (x - right) * 0.54;
+          vx *= -0.54;
           play(vx < 0 ? 2 : 1);
         }
-        if (y < 4) { y = 4; vy = Math.abs(vy) * 0.5; }
+        if (grounded) continue;
+        y += vy * dt + 900 * dt * dt;
+        vy += 1800 * dt;
+        if (y < 4) { y = 4; vy = Math.abs(vy) * 0.42; }
         if (y >= floor) {
           y = floor;
-          vy = Math.abs(vy) < 150 ? 0 : -vy * 0.38;
+          grounded = vy < 160;
+          vy = grounded ? 0 : -vy * 0.36;
         }
-        vx *= Math.exp(-2.6 * dt);
-      } else {
-        distance -= Math.abs(vx) * dt;
       }
-      place(x, y);
-      if (throwing ? y === floor && !vy && Math.abs(vx) < 30 : distance <= 0) {
-        stopTravel();
-        if (throwing && mobile.matches) { dock(); remember(); }
+      moveTo(x, y);
+      if (flying ? grounded && Math.abs(vx) < 12 : distance <= 0) {
+        if (flying && mobile.matches) dock();
+        else stopTravel();
         return;
       }
       travelFrame = requestAnimationFrame(advance);
@@ -215,7 +259,7 @@ window.mountFurina = function (atlas, statusKey, config) {
     stopTravel();
     find('#roam').textContent = pinned ? '漫游' : '停驻';
   };
-  host.addEventListener('pointerenter', () => { if (!drag) stopTravel(); });
+  host.addEventListener('pointerenter', () => { if (!drag && !flying && !mobile.matches) stopTravel(); });
 
   function track(e) {
     if (!active()) return;
@@ -223,15 +267,12 @@ window.mountFurina = function (atlas, statusKey, config) {
       if (drag.id !== e.pointerId) return;
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
       drag.moved = true;
-      const row = e.clientX < drag.last ? 2 : 1;
-      if (drag.last !== e.clientX && row !== action) play(row);
-      const dt = Math.max(8, e.timeStamp - drag.time);
-      drag.vx = (e.clientX - drag.last) * 1000 / dt;
-      drag.vy = (e.clientY - drag.lastY) * 1000 / dt;
-      drag.time = e.timeStamp;
-      drag.lastY = e.clientY;
-      drag.last = e.clientX;
-      place(e.clientX - drag.dx, e.clientY - drag.dy);
+      const samples = drag.samples ||= [{x:drag.x, y:drag.y, t:drag.time}];
+      samples.push({x:e.clientX, y:e.clientY, t:e.timeStamp});
+      while (samples.length > 1 && e.timeStamp - samples[0].t > 85) samples.shift();
+      const dx = e.clientX - samples[0].x;
+      if (Math.abs(dx) > 4 && action !== (dx < 0 ? 2 : 1)) play(dx < 0 ? 2 : 1);
+      moveTo(e.clientX - drag.dx, e.clientY - drag.dy);
       return;
     }
     if (moving) return;
@@ -285,7 +326,7 @@ window.mountFurina = function (atlas, statusKey, config) {
   }, { passive:false });
   function cancelTouch() {
     clearTimeout(holdTimer);
-    if (touch && drag) { drag = null; closeMenu(); play(0); }
+    if (touch && drag) { commitMotion(); drag = null; closeMenu(); play(0); }
     touch = null;
   }
   canvas.ontouchcancel = cancelTouch;
@@ -308,7 +349,7 @@ window.mountFurina = function (atlas, statusKey, config) {
     if (drag.moved) {
       canvas.onpointerup(e);
       suppressClick = false;
-      if (!moving) { dock(); remember(); play(4); }
+      if (!moving) dock();
     }
     drag = null;
   }, { passive:false });
@@ -346,7 +387,7 @@ window.mountFurina = function (atlas, statusKey, config) {
   };
   canvas.onlostpointercapture = () => {
     if (touch) return;
-    if (drag && drag.moved && !moving) play(4);
+    if (drag && drag.moved && !moving) { commitMotion(); play(0); }
     drag = null;
   };
   canvas.parentElement.onclick = e => {
@@ -356,12 +397,22 @@ window.mountFurina = function (atlas, statusKey, config) {
   let suppressClick = false;
   canvas.onpointerup = e => {
     suppressClick = !!drag?.moved;
-    if (!suppressClick || pinned || e.timeStamp - drag.time > 90) return;
-    const speed = Math.hypot(drag.vx, drag.vy);
-    if (speed > 450) {
-      const scale = Math.min(1, 1500 / speed);
-      travel(drag.vx * scale, drag.vy * scale);
+    if (!suppressClick) return;
+    const samples = drag.samples;
+    const first = samples[0], last = samples[samples.length - 1];
+    const elapsed = last.t - first.t;
+    const pause = Math.max(0, e.timeStamp - last.t);
+    if (!pinned && elapsed >= 8 && pause < 100) {
+      const rate = 1000 / elapsed * Math.min(1, (100 - pause) / 75);
+      const vx = (last.x - first.x) * rate, vy = (last.y - first.y) * rate;
+      const speed = Math.hypot(vx, vy);
+      if (speed > 300) {
+        const scale = Math.min(1, 1850 / speed) * Math.min(1, (speed - 300) / 200);
+        travel(vx * scale, vy * scale);
+        return;
+      }
     }
+    commitMotion();
   };
   listen(document, 'copy', () => {
     if (active() && !drag && !moving && performance.now() - lastCopy > 1500) {
@@ -437,6 +488,8 @@ window.mountFurina = function (atlas, statusKey, config) {
     closeMenu();
     clearTimeout(timer);
     clearTimeout(hideTimer);
+    commitMotion();
+    flying = false;
     clearInterval(quoteTimer);
     clearTimeout(roamTimer);
     cancelAnimationFrame(travelFrame);
