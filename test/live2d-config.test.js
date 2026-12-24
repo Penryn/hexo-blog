@@ -42,7 +42,7 @@ function loadRouteGenerator() {
   });
   return {
     generate(config) {
-      hexo.config = { OhMyLive2d: config };
+      hexo.config = { SitePet: config };
       return generator();
     }
   };
@@ -72,12 +72,17 @@ test('generated pages load the Hitokoto hook and registry before the Live2D load
     '/js/live2d-loader.js'
   ];
 
-  assert.deepEqual(
-    expectedOrder.map(source => sources.indexOf(source)),
-    expectedOrder.map(source => sources.indexOf(source)).toSorted((a, b) => a - b)
-  );
+  const start = html.search(/window\.addEventListener\(["']load["'],\s*function\s*\(\)\s*\{[^<]*live2d-hitokoto/);
+  assert.ok(start >= 0, 'pet scripts must wait for page load');
+  let previous = start;
   for (const source of expectedOrder) {
-    assert.notEqual(sources.indexOf(source), -1, `missing script ${source}`);
+    assert.ok(!sources.includes(source), source);
+    const index = html.indexOf(source, start);
+    assert.ok(index > previous, source);
+    previous = index;
+  }
+  for (const [tag] of html.matchAll(/<script\b[^>]*\bsrc=["'][^"']+["'][^>]*>/gi)) {
+    assert.match(tag, /\b(?:async|defer)\b/, tag);
   }
 });
 

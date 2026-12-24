@@ -175,9 +175,8 @@ minify:
       - "img/apple-touch-icon.png"
 
 # _config.yml
-OhMyLive2d:
-  lazy: true
-  # 本地精灵图播放器，保留原配置键以兼容主题
+SitePet:
+  enabled: true
   degrade:
     disableOnReducedMotion: true
     disableOnSaveData: true
