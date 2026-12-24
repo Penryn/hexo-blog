@@ -19,7 +19,18 @@ window.mountFurina = function (atlas, statusKey, tips) {
       aside{position:absolute;bottom:100%;width:210px;box-sizing:border-box;
         padding:11px 14px;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}
       [hidden]{display:none!important}
-      @media(max-width:767px),(prefers-reduced-motion:reduce){:host{display:none}}
+      @media(max-width:767px){
+        :host{right:8px;bottom:calc(12px + env(safe-area-inset-bottom));line-height:0;
+          padding-bottom:env(safe-area-inset-bottom);-webkit-touch-callout:none;transition:transform .25s}
+        canvas{width:88px;height:auto;touch-action:auto}
+        :host(.reading) canvas{width:80px}
+        :host(.quiet) canvas{opacity:.65}
+        nav{position:absolute;width:168px;visibility:hidden;pointer-events:none}
+        :host(.menu) nav,nav:focus-within{opacity:1;visibility:visible;pointer-events:auto}
+        nav button,#wake{min-height:44px}
+        aside{width:min(185px,90vw);font-size:12px;max-height:35vh;overflow:hidden}
+      }
+      @media(prefers-reduced-motion:reduce){:host{display:none}}
     </style>
     <aside hidden></aside>
     <section><button title="点一点，或拖动芙宁娜" aria-label="和芙宁娜互动"><canvas width="192" height="208"></canvas></button>
@@ -31,7 +42,39 @@ window.mountFurina = function (atlas, statusKey, tips) {
   const bubble = find('aside');
   const controller = new AbortController();
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: controller.signal });
-  const media = matchMedia('(max-width:767px), (prefers-reduced-motion:reduce)');
+  const mobile = matchMedia('(max-width:767px)');
+  const media = matchMedia('(prefers-reduced-motion:reduce)');
+  let holdTimer, tapTimer, scrollTimer, quietTimer, touch, lastScroll = scrollY;
+  const menu = find('nav');
+  const storageKey = 'furina:mobile';
+  function remember() {
+    if (!mobile.matches) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({
+        left: host.offsetLeft < innerWidth / 2, y: host.offsetTop / innerHeight, pinned
+      }));
+    } catch {}
+  }
+  function dock() {
+    const left = host.offsetLeft + host.offsetWidth / 2 < innerWidth / 2;
+    place(left ? 4 : innerWidth, host.offsetTop);
+  }
+  function popup(node) {
+    node.style.left = Math.max(6 - host.offsetLeft,
+      Math.min(0, innerWidth - host.offsetLeft - node.offsetWidth - 6)) + 'px';
+    const below = host.offsetTop < node.offsetHeight + 10;
+    node.style.top = below ? '100%' : 'auto';
+    node.style.bottom = below ? 'auto' : '100%';
+  }
+  function closeMenu() { host.classList.remove('menu'); }
+  function wakeActivity() {
+    if (!mobile.matches) return;
+    host.classList.remove('quiet');
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => {
+      if (!drag) host.classList.add('quiet');
+    }, 90000);
+  }
   let sleeping = false;
   try { sleeping = localStorage.getItem(statusKey) === 'sleep'; } catch {}
   let timer, quoteTimer, hideTimer, drag, direction, nextReaction = 0;
@@ -119,6 +162,7 @@ window.mountFurina = function (atlas, statusKey, tips) {
       place(x, y);
       if (throwing ? y === floor && !vy && Math.abs(vx) < 30 : distance <= 0) {
         stopTravel();
+        if (throwing && mobile.matches) { dock(); remember(); }
         return;
       }
       travelFrame = requestAnimationFrame(advance);
@@ -128,14 +172,20 @@ window.mountFurina = function (atlas, statusKey, tips) {
 
   function wander() {
     roamTimer = setTimeout(wander, 9000 + Math.random() * 12000);
-    if (!active() || pinned || drag || moving || action || !bubble.hidden ||
-        host.matches(':hover') || root.activeElement?.matches(':focus-visible')) return;
+    if (scrollTimer || !active() || pinned || drag || moving || action || !bubble.hidden ||
+        host.classList.contains('menu') || host.classList.contains('quiet') || touch || (!mobile.matches && host.matches(':hover')) || root.activeElement?.matches(':focus-visible')) return;
     const x = host.offsetLeft;
     const width = host.offsetWidth;
     const article = document.querySelector('.post-content') || document.querySelector('#board');
     const rect = article && article.getBoundingClientRect();
     const reading = rect && rect.top < innerHeight - 100 && rect.bottom > 0;
     let left = 12, right = innerWidth - width - 44;
+    if (mobile.matches) {
+      if (reading) { dock(); return; }
+      const dx = x < innerWidth / 2 ? (x < 30 ? 52 : 4 - x) : (x > innerWidth - width - 30 ? -52 : innerWidth - width - 4 - x);
+      travel(Math.sign(dx) * 64, 0, Math.abs(dx));
+      return;
+    }
     if (reading) {
       if (x + width / 2 < innerWidth / 2) right = rect.left - width - 6;
       else left = rect.right + 6;
@@ -155,13 +205,14 @@ window.mountFurina = function (atlas, statusKey, tips) {
   }
   find('#roam').onclick = () => {
     pinned = !pinned;
+    remember();
     stopTravel();
     find('#roam').textContent = pinned ? '漫游' : '停驻';
   };
   host.addEventListener('pointerenter', () => { if (!drag) stopTravel(); });
 
-  listen(window, 'pointermove', e => {
-    if (!active() || e.pointerType === 'touch') return;
+  function track(e) {
+    if (!active()) return;
     if (drag) {
       if (drag.id !== e.pointerId) return;
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
@@ -186,6 +237,96 @@ window.mountFurina = function (atlas, statusKey, tips) {
     direction = next;
     lastMove = performance.now();
     if (!action && changed) play(0);
+  }
+  listen(window, 'pointermove', e => {
+    if (e.pointerType !== 'touch' || !touch) track(e);
+  });
+  listen(window, 'pointerdown', e => {
+    if (!mobile.matches || !active()) return;
+    wakeActivity();
+    if (!e.composedPath().includes(menu)) closeMenu();
+    if (e.pointerType === 'touch' && e.target !== host) track(e);
+  });
+  // Leave the browser in charge of scrolling until a stationary long press.
+  canvas.addEventListener('touchstart', e => {
+    if (!mobile.matches || !active()) return;
+    if (e.touches.length !== 1) { cancelTouch(); return; }
+    stopTravel();
+    bubble.hidden = true;
+    const t = e.touches[0];
+    touch = { x:t.clientX, y:t.clientY, last:t.clientX, lastY:t.clientY,
+      dx:t.clientX-host.offsetLeft, dy:t.clientY-host.offsetTop, time:e.timeStamp };
+    holdTimer = setTimeout(() => {
+      direction = null;
+      drag = touch;
+      host.classList.add('menu');
+      popup(menu);
+    }, 380);
+  }, { passive:true });
+  canvas.addEventListener('touchmove', e => {
+    if (!touch) return;
+    const t = e.touches[0];
+    if (!drag) {
+      if (Math.hypot(t.clientX-touch.x,t.clientY-touch.y)>7) cancelTouch();
+      return;
+    }
+    if (!e.cancelable) { cancelTouch(); return; }
+    e.preventDefault();
+    if (!drag.moved && Math.hypot(t.clientX-touch.x,t.clientY-touch.y)<5) return;
+    closeMenu();
+    track({clientX:t.clientX, clientY:t.clientY, timeStamp:e.timeStamp});
+  }, { passive:false });
+  function cancelTouch() {
+    clearTimeout(holdTimer);
+    if (touch && drag) { drag = null; closeMenu(); play(0); }
+    touch = null;
+  }
+  canvas.ontouchcancel = cancelTouch;
+  canvas.oncontextmenu = e => { if (mobile.matches) e.preventDefault(); };
+  canvas.addEventListener('touchend', e => {
+    if (!touch) return;
+    if (e.cancelable) e.preventDefault();
+    clearTimeout(holdTimer);
+    touch = null;
+    if (!drag) {
+      if (tapTimer) {
+        clearTimeout(tapTimer);
+        tapTimer = null;
+        play(6);
+      } else {
+        tapTimer = setTimeout(() => { tapTimer = null; play(4); }, 260);
+      }
+      return;
+    }
+    if (drag.moved) {
+      canvas.onpointerup(e);
+      suppressClick = false;
+      if (!moving) { dock(); remember(); play(4); }
+    }
+    drag = null;
+  }, { passive:false });
+  menu.addEventListener('click', closeMenu);
+  function readingMode() {
+    const rect = document.querySelector('.post-content')?.getBoundingClientRect();
+    host.classList.toggle('reading', !!rect && rect.top < innerHeight && rect.bottom > 0);
+  }
+  listen(window, 'scroll', () => {
+    if (!mobile.matches || !active() || drag) return;
+    const delta = Math.abs(scrollY - lastScroll);
+    lastScroll = scrollY;
+    if (delta < 12 && !scrollTimer) { readingMode(); return; }
+    stopTravel();
+    closeMenu();
+    bubble.hidden = true;
+    const sign = host.offsetLeft < innerWidth / 2 ? -1 : 1;
+    host.style.transform = 'translateX(' + sign * 72 + '%)';
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      scrollTimer = null;
+      host.style.transform = '';
+      readingMode();
+      if (!pinned) dock();
+    }, 550);
   });
   canvas.onpointerdown = e => {
     if (e.button || drag || e.pointerType === 'touch') return;
@@ -197,6 +338,7 @@ window.mountFurina = function (atlas, statusKey, tips) {
       dx:e.clientX-host.offsetLeft, dy:e.clientY-host.offsetTop };
   };
   canvas.onlostpointercapture = () => {
+    if (touch) return;
     if (drag && drag.moved && !moving) play(4);
     drag = null;
   };
@@ -221,26 +363,33 @@ window.mountFurina = function (atlas, statusKey, tips) {
     }
   });
   listen(window, 'resize', () => {
+    closeMenu();
+    bubble.hidden = true;
     stopTravel();
     if (host.style.left) place(host.offsetLeft, host.offsetTop);
   });
 
   async function quote() {
-    if (!active() || drag || moving) return;
+    if (host.classList.contains('menu') || !active() || drag || moving || scrollTimer || host.classList.contains('quiet')) return;
     const hook = window.Live2DHookRegistry?.resolveOptionHook(tips.messageHook);
     let text;
     try { if (hook) text = await hook(); } catch {}
-    if (!active() || drag || moving) return;
+    if (host.classList.contains('menu') || !active() || drag || moving || scrollTimer || host.classList.contains('quiet')) return;
     bubble.textContent = text || tips.fallbackMessages?.[0] || '下一场演出就要开始啦！';
     bubble.style.right = host.offsetLeft < 70 ? 'auto' : '0';
     bubble.style.top = host.offsetTop < 150 ? '100%' : 'auto';
     bubble.style.bottom = host.offsetTop < 150 ? 'auto' : '100%';
     bubble.hidden = false;
+    if (mobile.matches) popup(bubble);
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => { bubble.hidden = true; }, 6500);
     if (!action) play(8);
   }
   function pause() {
+    [holdTimer,tapTimer,scrollTimer,quietTimer].forEach(clearTimeout);
+    touch = tapTimer = scrollTimer = null;
+    host.style.transform = '';
+    closeMenu();
     clearTimeout(timer);
     clearTimeout(hideTimer);
     clearInterval(quoteTimer);
@@ -256,6 +405,17 @@ window.mountFurina = function (atlas, statusKey, tips) {
     find('#wake').hidden = !sleeping;
     if (!active()) return;
     if (host.style.left) place(host.offsetLeft, host.offsetTop);
+    if (mobile.matches) {
+      readingMode();
+      wakeActivity();
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
+      if (saved && Number.isFinite(saved.y)) {
+        pinned = !!saved.pinned;
+        find('#roam').textContent = pinned ? '漫游' : '停驻';
+        place(saved.left ? 4 : innerWidth, saved.y * innerHeight);
+      }
+    }
     play(3);
     roamTimer = setTimeout(wander, 5000);
     quoteTimer = setInterval(quote, tips.interval || 60000);
@@ -270,6 +430,7 @@ window.mountFurina = function (atlas, statusKey, tips) {
   find('#wake').onclick = () => sleep(false);
   listen(document, 'visibilitychange', refresh);
   listen(media, 'change', refresh);
+  listen(mobile, 'change', refresh);
   listen(window, 'storage', e => {
     if (e.key === statusKey) { sleeping = e.newValue === 'sleep'; refresh(); }
   });

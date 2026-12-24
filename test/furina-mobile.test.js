@@ -1,0 +1,75 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+
+function mount() {
+  const timers = new Map(), classes = new Set(), nodes = {}, frames = [], storage = new Map();
+  const target = () => ({style:{}, addEventListener(name, fn) { this[name] = fn; }});
+  const find = key => nodes[key] ??= target();
+  const canvas = find('canvas');
+  canvas.parentElement = target();
+  canvas.getContext = () => ({
+    clearRect() {}, drawImage(_, x, y) { frames.push(y / 208); }
+  });
+  const host = Object.assign(target(), {
+    attachShadow: () => ({querySelector:find}), offsetWidth:88, offsetHeight:96,
+    classList:{add:k=>classes.add(k), remove:k=>classes.delete(k),
+      contains:k=>classes.has(k), toggle:(k,on)=>on?classes.add(k):classes.delete(k)}
+  });
+  Object.defineProperties(host, {
+    offsetLeft:{get:()=>parseFloat(host.style.left)||294},
+    offsetTop:{get:()=>parseFloat(host.style.top)||600}
+  });
+  const window = target();
+  const context = {window, AbortController, performance, scrollY:0, innerWidth:390, innerHeight:800,
+    document:{...target(),createElement:()=>host,querySelector:()=>null,body:{appendChild(){host.isConnected=true;}}},
+    matchMedia:q=>({...target(),matches:q.includes('max-width')}),
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
+    setTimeout(fn,ms){timers.set(ms,fn);return ms;},clearTimeout:k=>timers.delete(k),
+    setInterval(){},clearInterval(){},cancelAnimationFrame(){}
+  };
+  vm.runInNewContext(fs.readFileSync('source/js/furina-pet.js','utf8'), context);
+  window.mountFurina({},'status',{});
+  function fire(name,x,time=0) {
+    let prevented=false;
+    canvas[name]({touches:[{clientX:x,clientY:650}], timeStamp:time,cancelable:true,
+      preventDefault(){prevented=true;}});
+    return prevented;
+  }
+  return {fire,frames,classes,host,timers,storage,context};
+}
+
+test('swiping before the hold threshold leaves native scrolling enabled',()=>{
+  const {fire,timers,context,host}=mount();
+  fire('touchstart',320);
+  assert.equal(fire('touchmove',290),false);
+  assert.equal(timers.has(380),false);
+  context.scrollY=100;
+  context.window.scroll();
+  assert.match(host.style.transform,/translateX/);
+  timers.get(550)();
+  assert.equal(host.style.transform,'');
+});
+
+test('long press opens controls and a slow drag docks on the chosen side',()=>{
+  const {fire,timers,classes,host,storage}=mount();
+  fire('touchstart',320);
+  timers.get(380)();
+  assert.ok(classes.has('menu'));
+  assert.equal(fire('touchmove',95,750),true);
+  assert.ok(!classes.has('menu'));
+  fire('touchend',95,950);
+  assert.equal(host.style.left,'4px');
+  assert.ok(JSON.parse(storage.get('furina:mobile')).left);
+});
+
+test('single tap jumps and a double tap replaces the pending jump with a gift',()=>{
+  const {fire,frames,timers}=mount();
+  function tap(){fire('touchstart',320);fire('touchend',320);}
+  tap(); timers.get(260)();
+  assert.equal(frames.at(-1),4);
+  tap(); tap();
+  assert.equal(frames.at(-1),6);
+  assert.equal(timers.has(260),false);
+});

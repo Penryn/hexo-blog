@@ -195,7 +195,7 @@ OhMyLive2d:
     # 首屏后延迟加载（2.5s）：兼顾关键渲染与刷新后可感知速度
     startAfterLoadMs: 2500
   option:
-    mobileDisplay: false
+    mobileDisplay: true
     tips:
       idleTips:
         interval: 60000
