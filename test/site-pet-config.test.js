@@ -27,13 +27,13 @@ function loadRouteGenerator() {
     extend: {
       generator: {
         register(name, callback) {
-          assert.equal(name, 'live2d_runtime_config');
+          assert.equal(name, 'site_pet_runtime_config');
           generator = callback;
         }
       }
     }
   };
-  vm.runInNewContext(read('scripts/live2d-config-route.js'), {
+  vm.runInNewContext(read('scripts/site-pet-config-route.js'), {
     Array,
     Number,
     Object,
@@ -48,31 +48,31 @@ function loadRouteGenerator() {
   };
 }
 
-test('clean build emits a data-only Live2D runtime config with a named message hook', () => {
-  const generated = read('public/live2d-config.js');
+test('clean build emits a data-only SitePet runtime config with a named message hook', () => {
+  const generated = read('public/site-pet-config.js');
   const context = { window: {} };
   vm.runInNewContext(generated, context);
 
-  assert.equal(context.window.__oml2d_runtime_config.option.tips.idleTips.messageHook, 'hitokoto');
-  assertDataOnly(context.window.__oml2d_runtime_config);
+  assert.equal(context.window.__sitePetConfig.quote.source, 'hitokoto');
+  assertDataOnly(context.window.__sitePetConfig);
   assert.doesNotMatch(generated, /live2d:hitokoto:cache:v6/);
   assert.doesNotMatch(generated, /new Function/);
   assert.doesNotMatch(generated, /eval\s*\(/);
 });
 
-test('generated pages load the Hitokoto hook and registry before the Live2D loader', () => {
+test('generated pages load the Hitokoto hook and registry before the SitePet loader', () => {
   const html = read('public/index.html');
   const sources = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)]
     .map(match => match[1]);
   const expectedOrder = [
-    '/js/live2d-hitokoto.js',
-    '/js/live2d-hook-registry.js',
-    '/js/live2d-hooks.js',
-    '/live2d-config.js',
-    '/js/live2d-loader.js'
+    '/js/site-pet-hitokoto.js',
+    '/js/site-pet-hook-registry.js',
+    '/js/site-pet-hooks.js',
+    '/site-pet-config.js',
+    '/js/site-pet-loader.js'
   ];
 
-  const start = html.search(/window\.addEventListener\(["']load["'],\s*function\s*\(\)\s*\{[^<]*live2d-hitokoto/);
+  const start = html.search(/window\.addEventListener\(["']load["'],\s*function\s*\(\)\s*\{[^<]*site-pet-hitokoto/);
   assert.ok(start >= 0, 'pet scripts must wait for page load');
   let previous = start;
   for (const source of expectedOrder) {
@@ -86,7 +86,7 @@ test('generated pages load the Hitokoto hook and registry before the Live2D load
   }
 });
 
-test('the Live2D config route rejects non-data and executable-looking values', () => {
+test('the SitePet config route rejects non-data and executable-looking values', () => {
   const route = loadRouteGenerator();
   const invalidValues = [
     () => 'quote',
@@ -107,12 +107,12 @@ test('the Live2D config route rejects non-data and executable-looking values', (
   for (const value of invalidValues) {
     assert.throws(
       () => route.generate({ option: { tips: { idleTips: { message: value } } } }),
-      /data-only Live2D config/
+      /data-only SitePet config/
     );
   }
 });
 
-test('the Live2D config route accepts ordinary user messages', () => {
+test('the SitePet config route accepts ordinary user messages', () => {
   const route = loadRouteGenerator();
   const ordinaryMessages = [
     'A small function can make intent clearer.',
@@ -127,12 +127,12 @@ test('the Live2D config route accepts ordinary user messages', () => {
   vm.runInNewContext(output.data, context);
 
   assert.deepEqual(
-    Array.from(context.window.__oml2d_runtime_config.option.tips.idleTips.fallbackMessages),
+    Array.from(context.window.__sitePetConfig.option.tips.idleTips.fallbackMessages),
     ordinaryMessages
   );
 });
 
-test('the Live2D config route rejects class instances and custom prototypes', () => {
+test('the SitePet config route rejects class instances and custom prototypes', () => {
   const route = loadRouteGenerator();
   class CustomConfig {
     constructor() {
@@ -145,12 +145,12 @@ test('the Live2D config route rejects class instances and custom prototypes', ()
   for (const value of [new CustomConfig(), customPrototype]) {
     assert.throws(
       () => route.generate({ option: { custom: value } }),
-      /data-only Live2D config/
+      /data-only SitePet config/
     );
   }
 });
 
-test('the Live2D config route rejects own and inherited custom serializers', () => {
+test('the SitePet config route rejects own and inherited custom serializers', () => {
   const route = loadRouteGenerator();
   const ownSerializer = { message: 'safe-looking value' };
   Object.defineProperty(ownSerializer, 'toJSON', {
@@ -160,7 +160,7 @@ test('the Live2D config route rejects own and inherited custom serializers', () 
   });
   assert.throws(
     () => route.generate({ option: { custom: ownSerializer } }),
-    /data-only Live2D config/
+    /data-only SitePet config/
   );
 
   const original = Object.getOwnPropertyDescriptor(Object.prototype, 'toJSON');
@@ -172,7 +172,7 @@ test('the Live2D config route rejects own and inherited custom serializers', () 
   try {
     assert.throws(
       () => route.generate({ option: { message: 'safe-looking value' } }),
-      /data-only Live2D config/
+      /data-only SitePet config/
     );
   } finally {
     if (original) Object.defineProperty(Object.prototype, 'toJSON', original);
@@ -180,7 +180,7 @@ test('the Live2D config route rejects own and inherited custom serializers', () 
   }
 });
 
-test('the Live2D config route accepts null-prototype data maps', () => {
+test('the SitePet config route accepts null-prototype data maps', () => {
   const route = loadRouteGenerator();
   const idleTips = Object.assign(Object.create(null), {
     fallbackMessages: ['plain data'],
@@ -194,9 +194,9 @@ test('the Live2D config route accepts null-prototype data maps', () => {
   const context = { window: {} };
   vm.runInNewContext(output.data, context);
 
-  assert.equal(context.window.__oml2d_runtime_config.option.tips.idleTips.messageHook, 'hitokoto');
+  assert.equal(context.window.__sitePetConfig.option.tips.idleTips.messageHook, 'hitokoto');
   assert.deepEqual(
-    Array.from(context.window.__oml2d_runtime_config.option.tips.idleTips.fallbackMessages),
+    Array.from(context.window.__sitePetConfig.option.tips.idleTips.fallbackMessages),
     ['plain data']
   );
 });

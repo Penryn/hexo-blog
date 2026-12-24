@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 
-function mount() {
+function mount(config = {}) {
   const timers = new Map(), classes = new Set(), nodes = {}, frames = [], storage = new Map();
   const target = () => ({style:{}, addEventListener(name, fn) { this[name] = fn; }});
   const find = key => nodes[key] ??= target();
@@ -27,17 +27,17 @@ function mount() {
     matchMedia:q=>({...target(),matches:q.includes('max-width')}),
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     setTimeout(fn,ms){timers.set(ms,fn);return ms;},clearTimeout:k=>timers.delete(k),
-    setInterval(){},clearInterval(){},cancelAnimationFrame(){}
+    setInterval(fn,ms){timers.set(ms,fn);return ms;},clearInterval:k=>timers.delete(k),cancelAnimationFrame(){}
   };
   vm.runInNewContext(fs.readFileSync('source/js/furina-pet.js','utf8'), context);
-  window.mountFurina({},'status',{});
+  window.mountFurina({},'status',config);
   function fire(name,x,time=0) {
     let prevented=false;
     canvas[name]({touches:[{clientX:x,clientY:650}], timeStamp:time,cancelable:true,
       preventDefault(){prevented=true;}});
     return prevented;
   }
-  return {fire,frames,classes,host,timers,storage,context};
+  return {find,fire,frames,classes,host,timers,storage,context};
 }
 
 test('swiping before the hold threshold leaves native scrolling enabled',()=>{
@@ -72,4 +72,39 @@ test('single tap jumps and a double tap replaces the pending jump with a gift',(
   tap(); tap();
   assert.equal(frames.at(-1),6);
   assert.equal(timers.has(260),false);
+});
+
+test('disabled behaviors keep the menu usable without timers or dragging', () => {
+  const {find,fire,classes,timers,host} = mount({
+    behavior:{roam:false,draggable:false,quietAfter:0},
+    quote:{enabled:false}
+  });
+  assert.ok(find('#roam').hidden && find('#quote').hidden);
+  for (const delay of [5000,60000,90000]) assert.ok(!timers.has(delay));
+  fire('touchstart',320);
+  timers.get(380)();
+  assert.ok(classes.has('menu'));
+  assert.equal(fire('touchmove',95,750),false);
+  fire('touchend',95,950);
+  assert.equal(host.style.left,undefined);
+});
+
+test('manual quote closes the long-press menu and respects custom intervals', async () => {
+  const {find,context,fire,timers,classes} = mount({
+    behavior:{quietAfter:12000}, quote:{interval:31000,source:'hitokoto'}
+  });
+  context.window.SitePetHookRegistry = {resolveOptionHook:name=>()=>name};
+  assert.ok(timers.has(12000) && timers.has(31000));
+  fire('touchstart',320);
+  timers.get(380)();
+  fire('touchend',320,500);
+  await find('#quote').onclick();
+  assert.ok(!classes.has('menu'));
+  assert.equal(find('aside').textContent,'hitokoto');
+});
+
+test('mobile off hides the pet and skips animation timers', () => {
+  const {host,timers} = mount({mobile:false});
+  assert.ok(host.hidden);
+  assert.equal(timers.size,0);
 });

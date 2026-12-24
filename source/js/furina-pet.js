@@ -1,6 +1,9 @@
 // Codex Pet v2: 8 columns, 9 action rows, then 16 clockwise directions.
-window.mountFurina = function (atlas, statusKey, tips) {
+window.mountFurina = function (atlas, statusKey, config) {
   'use strict';
+  const behavior = config.behavior || {};
+  const tips = config.quote || {};
+  const quietAfter = behavior.quietAfter ?? 90000;
   const host = document.createElement('div');
   host.id = 'furina-pet';
   const root = host.attachShadow({ mode: 'open' });
@@ -71,15 +74,16 @@ window.mountFurina = function (atlas, statusKey, tips) {
     if (!mobile.matches) return;
     host.classList.remove('quiet');
     clearTimeout(quietTimer);
+    if (!(quietAfter > 0)) return;
     quietTimer = setTimeout(() => {
       if (!drag) host.classList.add('quiet');
-    }, 90000);
+    }, quietAfter);
   }
   let sleeping = false;
   try { sleeping = localStorage.getItem(statusKey) === 'sleep'; } catch {}
   let timer, quoteTimer, hideTimer, drag, direction, nextReaction = 0;
   let action = 0, frame = 0, lastMove = 0, lastCopy = 0;
-  const active = () => !sleeping && !document.hidden && !media.matches && host.isConnected;
+  const active = () => !host.hidden && !sleeping && !document.hidden && !media.matches && host.isConnected;
   const lengths = [6,8,8,4,5,8,6,6,6];
   const delays = [160,85,85,170,125,165,230,145,210];
 
@@ -270,6 +274,7 @@ window.mountFurina = function (atlas, statusKey, tips) {
       if (Math.hypot(t.clientX-touch.x,t.clientY-touch.y)>7) cancelTouch();
       return;
     }
+    if (behavior.draggable === false) return;
     if (!e.cancelable) { cancelTouch(); return; }
     e.preventDefault();
     if (!drag.moved && Math.hypot(t.clientX-touch.x,t.clientY-touch.y)<5) return;
@@ -325,11 +330,11 @@ window.mountFurina = function (atlas, statusKey, tips) {
       scrollTimer = null;
       host.style.transform = '';
       readingMode();
-      if (!pinned) dock();
+      if (behavior.roam !== false && !pinned) dock();
     }, 550);
   });
   canvas.onpointerdown = e => {
-    if (e.button || drag || e.pointerType === 'touch') return;
+    if (behavior.draggable === false || e.button || drag || e.pointerType === 'touch') return;
     stopTravel();
     canvas.setPointerCapture(e.pointerId);
     direction = null;
@@ -371,11 +376,11 @@ window.mountFurina = function (atlas, statusKey, tips) {
 
   async function quote() {
     if (host.classList.contains('menu') || !active() || drag || moving || scrollTimer || host.classList.contains('quiet')) return;
-    const hook = window.Live2DHookRegistry?.resolveOptionHook(tips.messageHook);
+    const hook = window.SitePetHookRegistry?.resolveOptionHook(tips.source || 'hitokoto');
     let text;
     try { if (hook) text = await hook(); } catch {}
     if (host.classList.contains('menu') || !active() || drag || moving || scrollTimer || host.classList.contains('quiet')) return;
-    bubble.textContent = text || tips.fallbackMessages?.[0] || '下一场演出就要开始啦！';
+    bubble.textContent = text || '下一场演出就要开始啦！';
     bubble.style.right = host.offsetLeft < 70 ? 'auto' : '0';
     bubble.style.top = host.offsetTop < 150 ? '100%' : 'auto';
     bubble.style.bottom = host.offsetTop < 150 ? 'auto' : '100%';
@@ -401,6 +406,9 @@ window.mountFurina = function (atlas, statusKey, tips) {
   }
   function refresh() {
     pause();
+    host.hidden = config.mobile === false && mobile.matches;
+    if (host.hidden) return;
+    host.classList.remove('quiet');
     find('section').hidden = sleeping;
     find('#wake').hidden = !sleeping;
     if (!active()) return;
@@ -417,15 +425,17 @@ window.mountFurina = function (atlas, statusKey, tips) {
       }
     }
     play(3);
-    roamTimer = setTimeout(wander, 5000);
-    quoteTimer = setInterval(quote, tips.interval || 60000);
+    if (behavior.roam !== false) roamTimer = setTimeout(wander, 5000);
+    if (tips.enabled !== false) quoteTimer = setInterval(quote, tips.interval > 0 ? tips.interval : 60000);
   }
   function sleep(value) {
     sleeping = value;
     try { localStorage.setItem(statusKey, value ? 'sleep' : 'active'); } catch {}
     refresh();
   }
-  find('#quote').onclick = quote;
+  find('#roam').hidden = behavior.roam === false;
+  find('#quote').hidden = tips.enabled === false;
+  find('#quote').onclick = () => { closeMenu(); wakeActivity(); quote(); };
   find('#sleep').onclick = () => sleep(true);
   find('#wake').onclick = () => sleep(false);
   listen(document, 'visibilitychange', refresh);

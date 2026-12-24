@@ -61,8 +61,10 @@
       if (matchMedia('(prefers-reduced-motion: reduce)').matches ||
           (navigator.connection && navigator.connection.saveData)) return;
       const files = <%- JSON.stringify([
-        '/js/live2d-hitokoto.js', '/js/live2d-hook-registry.js', '/js/live2d-hooks.js',
-        '/live2d-config.js', '/js/live2d-loader.js'
+        ...(config.SitePet.quote?.enabled === false ? [] :
+          ['/js/site-pet-hitokoto.js', '/js/site-pet-hook-registry.js']),
+        '/js/site-pet-hooks.js',
+        '/site-pet-config.js', '/js/site-pet-loader.js'
       ].map(file => url_for(file))) %>;
       for (const src of files) {
         const script = document.createElement('script');

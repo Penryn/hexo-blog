@@ -1,13 +1,13 @@
 (function (win) {
   'use strict';
 
-  var hooks = win.live2dHooks || {};
+  var hooks = win.sitePetHooks || {};
 
   function hitokoto() {
     var root = win;
     var cacheKey = 'live2d:hitokoto:cache:v6';
     var lockKey = 'live2d:hitokoto:lock:v1';
-    var inflightKey = '__live2d_hitokoto_inflight_v1';
+    var inflightKey = '__sitePet_hitokoto_inflight_v1';
     var cacheTtlMs = 10 * 60 * 1000;
     var staleTtlMs = 24 * 60 * 60 * 1000;
     var lockTtlMs = 15 * 1000;
@@ -301,7 +301,7 @@
           return null;
         })
         .catch(function (error) {
-          console.error('[OhMyLive2D] idleTips refresh failed', error);
+          console.error('[SitePet] idleTips refresh failed', error);
           markRefreshFailure();
           return null;
         });
@@ -330,11 +330,11 @@
         return nextFromCache(latest) || randomFallback();
       })
       .catch(function (error) {
-        console.error('[OhMyLive2D] idleTips request failed', error);
+        console.error('[SitePet] idleTips request failed', error);
         return randomFallback();
       });
   }
 
   hooks.hitokoto = hitokoto;
-  win.live2dHooks = hooks;
+  win.sitePetHooks = hooks;
 })(window);

@@ -34,7 +34,6 @@ category_dir: categories
 code_dir: downloads/code
 i18n_dir: :lang
 skip_render:
-  - live2d/**
   - xml/**
   - googlee71a42e975b91904.html
 
@@ -98,10 +97,6 @@ pagination_dir: page
 # Include / Exclude file(s)
 ## include:/exclude: options only apply to the 'source/' folder
 include: []
-exclude:
-  - live2d/**
-ignore:
-  - "**/source/live2d/**"
 
 # Extensions
 ## Plugins: https://hexo.io/plugins/
@@ -140,7 +135,6 @@ robots:
   allow:
     - /
   disallow:
-    - /live2d/
     - /cdn-cgi/l/email-protection
   sitemaps:
     - https://blog.phlin.cn/sitemap.xml
@@ -150,7 +144,6 @@ minify:
     enable: true
     exclude:
       - "*.min.js"
-      - "live2d/**"
   css:
     enable: true
     options:
@@ -169,38 +162,24 @@ minify:
       enableSubSampling: true
       persistCache: true
     exclude:
-      - "live2d/**"
       - "img/furina/**"
       - "img/favicon-32.png"
       - "img/apple-touch-icon.png"
 
-# _config.yml
 SitePet:
   enabled: true
-  degrade:
-    disableOnReducedMotion: true
-    disableOnSaveData: true
-    disableOnSlowNetwork: true
-    disableOnLighthouse: true
-    # 交互后再启动：减少无交互会话的未使用 JS 与主线程占用
-    startOnInteraction: true
-    # 长时间无交互时兜底启动（毫秒）
-    interactionFallbackMs: 30000
-    minDeviceMemory: 2
-    minHardwareConcurrency: 2
-    userToggleStorageKey: live2d:enabled
-    statusStorageKey: live2d:status
-    scriptTimeoutMs: 3500
-    # 首屏后延迟加载（2.5s）：兼顾关键渲染与刷新后可感知速度
-    startAfterLoadMs: 2500
-  option:
-    mobileDisplay: true
-    tips:
-      idleTips:
-        interval: 60000
-        messageHook: hitokoto
-        fallbackMessages:
-          - 今天也要稳扎稳打，慢一点也没关系。
-          - 别急，先把手上的一个点做到可验证。
-          - 复杂问题先拆小，持续迭代就会有进展。
-          - 写代码前先想边界条件，能省很多返工。
+  mobile: true
+  # 时间值均为毫秒。交互或等待超时后，再延迟加载动画。
+  loading:
+    delay: 2500
+    onInteraction: true
+    fallback: 30000
+    skipSlowNetwork: true
+  behavior:
+    roam: true
+    draggable: true
+    quietAfter: 90000 # 移动端无操作后进入安静模式，0 关闭
+  quote:
+    enabled: true
+    interval: 60000
+    source: hitokoto

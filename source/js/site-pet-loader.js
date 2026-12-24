@@ -1,31 +1,20 @@
 (function () {
   'use strict';
-  var cfg = (window.__oml2d_runtime_config && typeof window.__oml2d_runtime_config === 'object')
-    ? window.__oml2d_runtime_config
+  var cfg = (window.__sitePetConfig && typeof window.__sitePetConfig === 'object')
+    ? window.__sitePetConfig
     : {};
-  var degradeCfg = cfg.degrade || {};
-  var userToggleKey = typeof degradeCfg.userToggleStorageKey === 'string' && degradeCfg.userToggleStorageKey.trim()
-    ? degradeCfg.userToggleStorageKey.trim()
-    : 'live2d:enabled';
-  window.__oml2d_toggle_key = userToggleKey;
-  var statusStorageKey = typeof degradeCfg.statusStorageKey === 'string' && degradeCfg.statusStorageKey.trim()
-    ? degradeCfg.statusStorageKey.trim()
-    : 'live2d:status';
-  window.__oml2d_status_key = statusStorageKey;
-  var scriptTimeoutMs = typeof degradeCfg.scriptTimeoutMs === 'number' && degradeCfg.scriptTimeoutMs > 0
-    ? degradeCfg.scriptTimeoutMs
-    : 8000;
-  var startAfterLoadMs = typeof degradeCfg.startAfterLoadMs === 'number' && degradeCfg.startAfterLoadMs >= 0
-    ? degradeCfg.startAfterLoadMs
-    : 12000;
-  var startOnInteraction = degradeCfg.startOnInteraction !== false;
-  var interactionFallbackMs = typeof degradeCfg.interactionFallbackMs === 'number' && degradeCfg.interactionFallbackMs >= 0
-    ? degradeCfg.interactionFallbackMs
-    : 30000;
-  var loadSessionSeq = (typeof window.__oml2d_load_session === 'number' && isFinite(window.__oml2d_load_session))
-    ? window.__oml2d_load_session
+  var loading = cfg.loading || {};
+  // Keep existing visitor preferences across the player migration.
+  var userToggleKey = 'live2d:enabled';
+  var statusStorageKey = 'live2d:status';
+  var scriptTimeoutMs = 3500;
+  var startAfterLoadMs = Number.isFinite(loading.delay) && loading.delay >= 0 ? loading.delay : 2500;
+  var startOnInteraction = loading.onInteraction !== false;
+  var interactionFallbackMs = Number.isFinite(loading.fallback) && loading.fallback >= 0 ? loading.fallback : 30000;
+  var loadSessionSeq = (typeof window.__sitePet_load_session === 'number' && isFinite(window.__sitePet_load_session))
+    ? window.__sitePet_load_session
     : 0;
-  window.__oml2d_load_session = loadSessionSeq;
+  window.__sitePet_load_session = loadSessionSeq;
   var startState = {
     queued: false,
     idleCancel: null,
@@ -37,11 +26,11 @@
   };
   function invalidateLoadSession() {
     loadSessionSeq += 1;
-    window.__oml2d_load_session = loadSessionSeq;
+    window.__sitePet_load_session = loadSessionSeq;
     return loadSessionSeq;
   }
   function isLoadSessionActive(sessionId) {
-    return sessionId === window.__oml2d_load_session && readUserEnabled();
+    return sessionId === window.__sitePet_load_session && readUserEnabled();
   }
   function clearStartSchedule() {
     if (typeof startState.idleCancel === 'function') {
@@ -87,71 +76,14 @@
       window.localStorage.setItem(userToggleKey, enabled ? '1' : '0');
     } catch (_) {}
   }
-  function isDiagnosticsAgent() {
-    if (degradeCfg.disableOnLighthouse === false) return false;
-    var ua = String((navigator && navigator.userAgent) || '').toLowerCase();
-    if (ua.indexOf('chrome-lighthouse') !== -1) return true;
-    if (ua.indexOf('lighthouse') !== -1) return true;
-    if (ua.indexOf('pagespeed') !== -1) return true;
-    if (navigator && navigator.webdriver) return true;
-    if (window.callPhantom || window._phantom || window.__nightmare) return true;
-    if (navigator && navigator.userAgentData && Array.isArray(navigator.userAgentData.brands)) {
-      for (var i = 0; i < navigator.userAgentData.brands.length; i++) {
-        var brand = String(navigator.userAgentData.brands[i].brand || '').toLowerCase();
-        if (brand.indexOf('lighthouse') !== -1 || brand.indexOf('pagespeed') !== -1) return true;
-      }
-    }
-    return false;
-  }
   function shouldLoad() {
-    if (!readUserEnabled()) {
-      console && console.log && console.log('[Furina] skip by user preference');
-      return false;
-    }
-    if (isDiagnosticsAgent()) {
-      console && console.log && console.log('[Furina] skip in diagnostics agent');
-      return false;
-    }
-    var option = cfg.option || {};
-    var mobileDisplay = typeof option.mobileDisplay === 'boolean' ? option.mobileDisplay : false;
-    var isNarrow = window.matchMedia ? window.matchMedia('(max-width: 767px)').matches : (window.innerWidth < 768);
-    if (!mobileDisplay && isNarrow) {
-      console && console.log && console.log('[Furina] skip by width: mobileDisplay=false', { width: window.innerWidth });
-      return false;
-    }
-
-    var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (degradeCfg.disableOnReducedMotion !== false && reducedMotion) {
-      console && console.log && console.log('[Furina] skip by reduced-motion preference');
-      return false;
-    }
-
+    if (cfg.enabled === false || !readUserEnabled()) return false;
+    if (cfg.mobile === false && window.innerWidth < 768) return false;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    if (conn) {
-      if (degradeCfg.disableOnSaveData !== false && conn.saveData) {
-        console && console.log && console.log('[Furina] skip by save-data mode');
-        return false;
-      }
-      var effectiveType = String(conn.effectiveType || '').toLowerCase();
-      if (degradeCfg.disableOnSlowNetwork !== false && /(^|-)2g$/.test(effectiveType)) {
-        console && console.log && console.log('[Furina] skip by slow network', { effectiveType: effectiveType });
-        return false;
-      }
-    }
-
-    var minDeviceMemory = typeof degradeCfg.minDeviceMemory === 'number' ? degradeCfg.minDeviceMemory : 2;
-    if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory < minDeviceMemory) {
-      console && console.log && console.log('[Furina] skip by low memory', { deviceMemory: navigator.deviceMemory });
-      return false;
-    }
-
-    var minHardwareConcurrency = typeof degradeCfg.minHardwareConcurrency === 'number' ? degradeCfg.minHardwareConcurrency : 2;
-    if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency < minHardwareConcurrency) {
-      console && console.log && console.log('[Furina] skip by low cpu cores', { hardwareConcurrency: navigator.hardwareConcurrency });
-      return false;
-    }
-
-    return true;
+    if (conn?.saveData) return false;
+    if (loading.skipSlowNetwork !== false && /(^|-)2g$/i.test(conn?.effectiveType)) return false;
+    return !(navigator.deviceMemory < 2 || navigator.hardwareConcurrency < 2);
   }
   function scheduleLoad(callback) {
     if ('requestIdleCallback' in window) {
@@ -168,14 +100,14 @@
     };
   }
   var spritePet = null;
-  function loadOML() {
+  function loadSitePet() {
     if (!shouldLoad()) return;
-    if (window.__oml2d_loading || window.__oml2d_loaded) { return; }
+    if (window.__sitePet_loading || window.__sitePet_loaded) { return; }
     var sessionId = invalidateLoadSession();
-    window.__oml2d_loading = true;
+    window.__sitePet_loading = true;
     function failSprite(error) {
-      if (sessionId !== window.__oml2d_load_session) return;
-      window.__oml2d_loading = false;
+      if (sessionId !== window.__sitePet_load_session) return;
+      window.__sitePet_loading = false;
       console.warn('[Furina] load failed', error);
     }
     function mountSprite() {
@@ -183,11 +115,11 @@
       var atlas = new Image();
       atlas.src = '/img/furina/spritesheet.webp';
       atlas.decode().then(function () {
-        if (sessionId !== window.__oml2d_load_session) return;
-        window.__oml2d_loading = false;
+        if (sessionId !== window.__sitePet_load_session) return;
+        window.__sitePet_loading = false;
         if (!shouldLoad()) return;
-        spritePet = window.mountFurina(atlas, statusStorageKey, cfg.option?.tips?.idleTips || {});
-        window.__oml2d_loaded = true;
+        spritePet = window.mountFurina(atlas, statusStorageKey, cfg);
+        window.__sitePet_loaded = true;
       }).catch(failSprite);
     }
     if (window.mountFurina) mountSprite();
@@ -218,7 +150,7 @@
       document.head.appendChild(script);
     }
   }
-  function unloadOML() {
+  function unloadSitePet() {
     startState.queued = false;
     clearStartSchedule();
     invalidateLoadSession();
@@ -226,18 +158,18 @@
       spritePet.destroy();
       spritePet = null;
     }
-    window.__oml2d_loaded = false;
-    window.__oml2d_loading = false;
+    window.__sitePet_loaded = false;
+    window.__sitePet_loading = false;
   }
   function requestStart() {
-    if (window.__oml2d_loaded || window.__oml2d_loading) return;
+    if (window.__sitePet_loaded || window.__sitePet_loading) return;
     if (startState.queued) return;
     startState.queued = true;
     function runOnce() {
       if (!startState.queued) return;
       startState.queued = false;
       clearStartSchedule();
-      try { loadOML(); } catch (_) {}
+      try { loadSitePet(); } catch (_) {}
     }
     function runWithFallback() {
       if (!startState.queued) return;
@@ -263,17 +195,17 @@
     }
     runWithFallback();
   }
-  window.__loadOhMyLive2D = function () {
+  window.__loadSitePet = function () {
     writeUserEnabled(true);
     requestStart();
   };
-  window.__unloadOhMyLive2D = function () {
+  window.__unloadSitePet = function () {
     writeUserEnabled(false);
-    unloadOML();
+    unloadSitePet();
   };
-  window.__setOhMyLive2DEnabled = function (enabled) {
-    if (enabled) window.__loadOhMyLive2D();
-    else window.__unloadOhMyLive2D();
+  window.__setSitePetEnabled = function (enabled) {
+    if (enabled) window.__loadSitePet();
+    else window.__unloadSitePet();
   };
   function scheduleStartAfterDelay() {
     startState.fallbackTimer = window.setTimeout(function () {

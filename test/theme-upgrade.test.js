@@ -159,18 +159,18 @@ test('generated Waline comments use the upstream ESM client and retained server'
 
 test('generated pet uses the local atlas and retains degradation policy', () => {
   const sandbox = { window: {} };
-  vm.runInNewContext(read('public/live2d-config.js'), sandbox);
-  const live2d = sandbox.window.__oml2d_runtime_config;
+  vm.runInNewContext(read('public/site-pet-config.js'), sandbox);
+  const sitePet = sandbox.window.__sitePetConfig;
 
-  assert.equal(live2d.option.models, undefined);
-  assert.equal(live2d.CDN, undefined);
-  assert.ok(read('public/js/live2d-loader.js').includes('/img/furina/spritesheet.webp'));
+  assert.equal(sitePet.option, undefined);
+  assert.equal(sitePet.CDN, undefined);
+  assert.ok(read('public/js/site-pet-loader.js').includes('/img/furina/spritesheet.webp'));
   assert.ok(read('public/js/furina-pet.js').includes('mountFurina'));
   const atlas = 'img/furina/spritesheet.webp';
   assert.deepEqual(fs.readFileSync(path.join(root,'public',atlas)), fs.readFileSync(path.join(root,'source',atlas)));
-  assert.equal(live2d.degrade.disableOnReducedMotion, true);
-  assert.equal(live2d.degrade.disableOnSaveData, true);
-  assert.equal(live2d.degrade.startOnInteraction, true);
+  assert.equal(sitePet.mobile, true);
+  assert.equal(sitePet.loading.skipSlowNetwork, true);
+  assert.equal(sitePet.loading.onInteraction, true);
 });
 
 test('danmaku assets and configuration stay scoped to the comments page', () => {

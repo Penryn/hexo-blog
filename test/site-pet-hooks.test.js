@@ -70,11 +70,11 @@ function createHitokotoHarness(fetchImpl, now = 2_000_000_000_000) {
     setTimeout: timers.setTimeout,
     window
   };
-  vm.runInNewContext(read('source/js/live2d-hitokoto.js'), context);
-  return { hook: window.live2dHooks.hitokoto, localStorage, now, window };
+  vm.runInNewContext(read('source/js/site-pet-hitokoto.js'), context);
+  return { hook: window.sitePetHooks.hitokoto, localStorage, now, window };
 }
 
-function createLoaderHarness({ hookName = 'hitokoto', hook, reducedMotion = false, saveData = false } = {}) {
+function createLoaderHarness({ hook, reducedMotion = false, saveData = false } = {}) {
   const localStorage = createMemoryStorage();
   const timers = createFakeTimers();
   const elements = new Map();
@@ -122,7 +122,7 @@ function createLoaderHarness({ hookName = 'hitokoto', hook, reducedMotion = fals
     connection: { effectiveType: '4g', saveData },
     deviceMemory: 8,
     hardwareConcurrency: 8,
-    userAgent: 'Live2D VM test'
+    userAgent: 'SitePet VM test'
   };
   const window = {
     innerWidth: 1280,
@@ -142,14 +142,9 @@ function createLoaderHarness({ hookName = 'hitokoto', hook, reducedMotion = fals
     setTimeout: timers.setTimeout
   };
   const context = { console: quietConsole, document, navigator, Promise, window };
-  vm.runInNewContext(read('public/live2d-config.js'), context);
-  const idleTips = window.__oml2d_runtime_config.option.tips.idleTips;
-  delete idleTips.message;
-  if (hookName === null) delete idleTips.messageHook;
-  else idleTips.messageHook = hookName;
-  idleTips.fallbackMessages = fallbackMessages.slice();
-  window.live2dHooks = { hitokoto: hook || (() => Promise.resolve('VM quote')) };
-  vm.runInNewContext(read('source/js/live2d-hook-registry.js'), context);
+  vm.runInNewContext(read('public/site-pet-config.js'), context);
+  window.sitePetHooks = { hitokoto: hook || (() => Promise.resolve('VM quote')) };
+  vm.runInNewContext(read('source/js/site-pet-hook-registry.js'), context);
   const scripts = [];
   context.Image = class { decode() { return Promise.resolve(); } };
   document.head.appendChild = script => {
@@ -160,22 +155,22 @@ function createLoaderHarness({ hookName = 'hitokoto', hook, reducedMotion = fals
     };
     script.onload();
   };
-  vm.runInNewContext(read('source/js/live2d-loader.js'), context);
-  window.__loadOhMyLive2D();
+  vm.runInNewContext(read('source/js/site-pet-loader.js'), context);
+  window.__loadSitePet();
   return { scripts, window, mounts: capturedOptions, events: shownMessages };
 }
 
 test('the fixed registry resolves only the literal Hitokoto hook', () => {
   const hitokoto = () => Promise.resolve('quote');
   const inheritedKeyHook = () => Promise.resolve('inherited-key quote');
-  const live2dHooks = Object.create(null);
-  live2dHooks.hitokoto = hitokoto;
-  live2dHooks[Object.prototype.toString] = inheritedKeyHook;
-  live2dHooks[Object] = inheritedKeyHook;
-  live2dHooks[Object.prototype] = inheritedKeyHook;
-  const window = { live2dHooks };
-  vm.runInNewContext(read('source/js/live2d-hook-registry.js'), { window });
-  const registry = window.Live2DHookRegistry;
+  const sitePetHooks = Object.create(null);
+  sitePetHooks.hitokoto = hitokoto;
+  sitePetHooks[Object.prototype.toString] = inheritedKeyHook;
+  sitePetHooks[Object] = inheritedKeyHook;
+  sitePetHooks[Object.prototype] = inheritedKeyHook;
+  const window = { sitePetHooks };
+  vm.runInNewContext(read('source/js/site-pet-hook-registry.js'), { window });
+  const registry = window.SitePetHookRegistry;
 
   assert.equal(registry.resolveOptionHook('hitokoto'), hitokoto);
   assert.equal(registry.resolveOptionHook('toString'), null);
@@ -233,19 +228,19 @@ test('the pet loads only local assets and receives the quote config', async () =
   await Promise.resolve();
   assert.deepEqual(h.scripts, ['/js/furina-pet.js']);
   assert.equal(h.mounts[0].src, '/img/furina/spritesheet.webp');
-  assert.equal(h.mounts[0].tips.messageHook, 'hitokoto');
-  assert.deepEqual(Array.from(h.mounts[0].tips.fallbackMessages), fallbackMessages);
+  assert.equal(h.mounts[0].tips.quote.source, 'hitokoto');
+  assert.equal(h.mounts[0].tips.behavior.roam, true);
 });
 
 test('unload invalidates a pending decode and reload destroys exactly once', async () => {
   const h = createLoaderHarness();
-  h.window.__unloadOhMyLive2D();
+  h.window.__unloadSitePet();
   await Promise.resolve();
   assert.equal(h.mounts.length, 0);
-  h.window.__loadOhMyLive2D();
+  h.window.__loadSitePet();
   await Promise.resolve();
   assert.equal(h.mounts.length, 1);
-  h.window.__unloadOhMyLive2D();
+  h.window.__unloadSitePet();
   assert.deepEqual(h.events, ['destroy']);
 });
 
