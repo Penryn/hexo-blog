@@ -171,9 +171,9 @@ SitePet:
   mobile: true
   # 时间值均为毫秒。交互或等待超时后，再延迟加载动画。
   loading:
-    delay: 2500
-    onInteraction: true
-    fallback: 30000
+    delay: 350
+    onInteraction: false
+    fallback: 3000
     skipSlowNetwork: true
   behavior:
     roam: true

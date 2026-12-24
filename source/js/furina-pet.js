@@ -22,11 +22,12 @@ window.mountFurina = function (atlas, statusKey, config) {
       aside{position:absolute;bottom:100%;width:210px;box-sizing:border-box;
         padding:11px 14px;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}
       #wake{position:fixed;width:56px;height:63px;right:0;bottom:24px;
-        background:transparent url(/img/furina/peek-right.webp) center/contain no-repeat;
+        background:transparent;
         filter:drop-shadow(0 2px 3px #071a4940);animation:peek-right .3s ease-out;
         border-radius:50% 0 0 50%;touch-action:manipulation}
-      :host(.left-edge) #wake{left:0;right:auto;background-image:url(/img/furina/peek-left.webp);
+      :host(.left-edge) #wake{left:0;right:auto;
         border-radius:0 50% 50% 0;animation-name:peek-left}
+      #wake canvas{width:100%;height:100%;cursor:pointer;touch-action:manipulation}
       #wake:focus-visible{outline:2px solid #5bcafa;outline-offset:-3px}
       @keyframes peek-left{from{transform:translateX(-65%)}70%{transform:translateX(3%)}}
       @keyframes peek-right{from{transform:translateX(65%)}70%{transform:translateX(-3%)}}
@@ -52,7 +53,7 @@ window.mountFurina = function (atlas, statusKey, config) {
     <aside hidden></aside>
     <section><button title="点一点，或拖动芙宁娜" aria-label="和芙宁娜互动"><canvas width="192" height="208"></canvas></button>
     <nav><button id="roam">停驻</button><button id="quote">聊聊</button><button id="sleep">休息</button></nav></section>
-    <button id="wake" hidden title="唤醒芙宁娜" aria-label="唤醒芙宁娜"></button>`;
+    <button id="wake" hidden title="唤醒芙宁娜" aria-label="唤醒芙宁娜"><canvas width="180" height="202"></canvas></button>`;
   const find = selector => root.querySelector(selector);
   const canvas = find('canvas');
   const ctx = canvas.getContext('2d');
@@ -373,11 +374,24 @@ window.mountFurina = function (atlas, statusKey, config) {
     host.classList.toggle('reading', !!rect && rect.top < innerHeight && rect.bottom > 0);
   }
   // Keep the full-size layout in place so returning from the edge never loses the drag position.
+  // Blog atlas extension: wave row columns 4–7 hold left/right open and closed eyes.
+  const portrait = find('#wake canvas').getContext('2d');
+  let blinkTimer;
+  function blink(left, closed = false) {
+    const col = (left ? 4 : 6) + Number(closed);
+    portrait.clearRect(0, 0, 180, 202);
+    portrait.drawImage(atlas, col * 192 + 6, 627, 180, 202, 0, 0, 180, 202);
+    if (!document.hidden && !media.matches) {
+      blinkTimer = setTimeout(() => blink(left, !closed), closed ? 150 : 2300 + Math.random() * 1800);
+    }
+  }
   function peek(show) {
+    clearTimeout(blinkTimer);
     const wake = find('#wake');
     if (show) {
       const left = host.offsetLeft + host.offsetWidth / 2 < innerWidth / 2;
       host.classList.toggle('left-edge', left);
+      blink(left);
       const height = mobile.matches ? 50 : 63;
       const center = host.offsetTop + host.offsetHeight / 2;
       wake.style.top = Math.max(4, Math.min(innerHeight - height - 12, center - height / 2)) + 'px';
@@ -577,14 +591,6 @@ window.mountFurina = function (atlas, statusKey, config) {
   listen(window, 'storage', e => {
     if (e.key === statusKey) { sleeping = e.newValue === 'sleep'; refresh(); }
   });
-  // Load only with the pet, never during the blog's initial render.
-  if (typeof Image !== 'undefined') {
-    for (const side of ['left', 'right']) {
-      const image = new Image();
-      image.fetchPriority = 'low';
-      image.src = '/img/furina/peek-' + side + '.webp';
-    }
-  }
   document.body.appendChild(host);
   refresh();
   return { destroy() { pause(); controller.abort(); host.remove(); } };

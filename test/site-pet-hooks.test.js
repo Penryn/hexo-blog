@@ -128,8 +128,8 @@ function createLoaderHarness({ reducedMotion = false, saveData = false } = {}) {
 test('the pet loads only local assets and receives the quote config', async () => {
   const h = createLoaderHarness();
   await Promise.resolve();
-  assert.deepEqual(h.scripts, ['/js/furina-pet.js']);
-  assert.equal(h.mounts[0].src, '/img/furina/spritesheet.webp');
+  assert.deepEqual(h.scripts, ['/js/furina-pet.js?v=peek1']);
+  assert.equal(h.mounts[0].src, '/img/furina/spritesheet.webp?v=peek1');
   assert.equal(h.mounts[0].tips.dialogue.enabled, true);
   assert.equal(h.mounts[0].tips.behavior.roam, true);
 });

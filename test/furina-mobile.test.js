@@ -12,6 +12,10 @@ function mount(config = {}) {
   canvas.getContext = () => ({
     clearRect() {}, drawImage(_, x, y) { frames.push(y / 208); }
   });
+  const portraits = [];
+  find('#wake canvas').getContext = () => ({
+    clearRect(){}, drawImage(_, x) { portraits.push((x-6)/192); }
+  });
   const host = Object.assign(target(), {
     attachShadow: () => ({querySelector:find}), offsetWidth:88, offsetHeight:96,
     classList:{add:k=>classes.add(k), remove:k=>classes.delete(k),
@@ -44,7 +48,7 @@ function mount(config = {}) {
       preventDefault(){prevented=true;}});
     return prevented;
   }
-  return {step,find,fire,frames,classes,host,timers,storage,context};
+  return {portraits,step,find,fire,frames,classes,host,timers,storage,context};
 }
 
 test('swiping before the hold threshold leaves native scrolling enabled',()=>{
@@ -197,4 +201,16 @@ test('sleep peeks from the nearest edge and wake restores the character',()=>{
   assert.equal(find('#wake').hidden,true);
   assert.equal(host.style.left,'4px');
   assert.equal(storage.get('status'),'active');
+});
+
+test('edge portrait uses the matching side and cancels blinking on wake',()=>{
+  const {portraits,find,timers}=mount();
+  find('#sleep').onclick();
+  const delay = [...timers.keys()].find(ms=>ms>=2300 && ms<4100);
+  timers.get(delay)();
+  assert.deepEqual(portraits,[6,7]);
+  timers.get(150)();
+  assert.equal(portraits.at(-1),6);
+  find('#wake').onclick();
+  assert.ok(find('#wake').hidden);
 });

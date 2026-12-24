@@ -7,9 +7,9 @@
   // Keep existing visitor preferences across the player migration.
   var userToggleKey = 'live2d:enabled';
   var statusStorageKey = 'live2d:status';
-  var scriptTimeoutMs = 3500;
-  var startAfterLoadMs = Number.isFinite(loading.delay) && loading.delay >= 0 ? loading.delay : 2500;
-  var startOnInteraction = loading.onInteraction !== false;
+  var scriptTimeoutMs = 12000;
+  var startAfterLoadMs = Number.isFinite(loading.delay) && loading.delay >= 0 ? loading.delay : 350;
+  var startOnInteraction = loading.onInteraction === true;
   var interactionFallbackMs = Number.isFinite(loading.fallback) && loading.fallback >= 0 ? loading.fallback : 30000;
   var loadSessionSeq = (typeof window.__sitePet_load_session === 'number' && isFinite(window.__sitePet_load_session))
     ? window.__sitePet_load_session
@@ -110,10 +110,11 @@
       window.__sitePet_loading = false;
       console.warn('[Furina] load failed', error);
     }
+    // Fetch the player and its atlas concurrently after the initial page load.
+    var atlas = new Image();
+    atlas.src = '/img/furina/spritesheet.webp?v=peek1';
     function mountSprite() {
       if (!isLoadSessionActive(sessionId)) return;
-      var atlas = new Image();
-      atlas.src = '/img/furina/spritesheet.webp';
       atlas.decode().then(function () {
         if (sessionId !== window.__sitePet_load_session) return;
         window.__sitePet_loading = false;
@@ -123,7 +124,7 @@
       }).catch(failSprite);
     }
     if (window.mountFurina) mountSprite();
-    else loadScriptWithTimeout('/js/furina-pet.js', mountSprite, failSprite);
+    else loadScriptWithTimeout('/js/furina-pet.js?v=peek1', mountSprite, failSprite);
     function loadScriptWithTimeout(src, onSuccess, onFail) {
       var script = document.createElement('script');
       script.src = src;

@@ -170,7 +170,7 @@ test('generated pet uses the local atlas and retains degradation policy', () => 
   assert.deepEqual(fs.readFileSync(path.join(root,'public',atlas)), fs.readFileSync(path.join(root,'source',atlas)));
   assert.equal(sitePet.mobile, true);
   assert.equal(sitePet.loading.skipSlowNetwork, true);
-  assert.equal(sitePet.loading.onInteraction, true);
+  assert.equal(sitePet.loading.onInteraction, false);
 });
 
 test('danmaku assets and configuration stay scoped to the comments page', () => {
