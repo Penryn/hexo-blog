@@ -51,13 +51,13 @@ test('mobile stays on the left edge with no controls or page gesture handlers',(
   assert.ok(classes.has('mobile') && classes.has('left-edge') && classes.has('peeking'));
   assert.equal(find('#wake').disabled,true);
   assert.equal(find('canvas').touchstart,undefined);
-  assert.equal(context.window.scroll,undefined);
+  context.window.scroll();
   find('#wake').onclick();
   context.document.copy();
   context.window.resize();
   assert.deepEqual(frames,[]);
   assert.deepEqual(portraits,[4]);
-  assert.equal(timers.size,1);
+  assert.equal(timers.size,2);
   mobile.matches=false;
   mobile.change();
   assert.ok(!classes.has('peeking'));
@@ -66,7 +66,7 @@ test('mobile stays on the left edge with no controls or page gesture handlers',(
   mobile.matches=true;
   mobile.change();
   assert.ok(classes.has('peeking'));
-  assert.equal(timers.size,1);
+  assert.equal(timers.size,2);
 });
 
 test('disabled controls do not schedule their timers',()=>{
@@ -180,4 +180,30 @@ test('edge portrait uses the matching side and cancels blinking on wake',()=>{
   assert.equal(portraits.at(-1),6);
   find('#wake').onclick();
   assert.ok(find('#wake').hidden);
+});
+
+test('mobile chat waits for scrolling to stop, hides and never plays full-body actions',()=>{
+  const {timers,context,find,frames,step}=mount({},true);
+  const next=()=>[...timers.keys()].find(ms=>ms>=60000 && ms<=120000);
+  const fire=ms=>{ const fn=timers.get(ms); timers.delete(ms); fn(); };
+  const bubble=find('aside');
+  context.window.scroll();
+  fire(next());
+  assert.equal(bubble.hidden,true);
+  step(1800);
+  fire(1800);
+  assert.equal(bubble.hidden,false);
+  const first=bubble.textContent;
+  assert.ok(first);
+  fire(5000);
+  assert.equal(bubble.hidden,true);
+  fire(next());
+  assert.notEqual(bubble.textContent,first);
+  context.window.scroll();
+  assert.equal(bubble.hidden,true);
+  assert.deepEqual(frames,[]);
+  context.document.hidden=true;
+  context.document.visibilitychange();
+  assert.equal(next(),undefined);
+  assert.equal(mount({dialogue:{enabled:false}},true).timers.size,1);
 });

@@ -35,6 +35,10 @@ window.mountFurina = function (atlas, statusKey, config) {
       :host(.peeking) #wake{pointer-events:auto}
       :host(.peeking) nav{visibility:hidden!important}
       [hidden]{display:none!important}
+      :host(.mobile) aside{position:fixed;left:calc(52px + env(safe-area-inset-left,0px));
+        bottom:max(96px,calc(env(safe-area-inset-bottom) + 72px));
+        width:min(204px,calc(100vw - 70px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+        padding:8px 12px;font-size:12px;line-height:1.55;border-bottom-left-radius:4px;pointer-events:none}
       :host(.mobile) section{display:none}
       :host(.mobile) #wake{width:44px;height:50px;top:auto;bottom:max(96px,calc(env(safe-area-inset-bottom) + 72px));
         left:env(safe-area-inset-left,0px);pointer-events:none;cursor:default}
@@ -57,7 +61,8 @@ window.mountFurina = function (atlas, statusKey, config) {
   try { sleeping = localStorage.getItem(statusKey) === 'sleep'; } catch {}
   let timer, quoteTimer, hideTimer, drag, direction, nextReaction = 0;
   let action = 0, frame = 0, lastMove = 0, lastCopy = -Infinity;
-  const active = () => !mobile.matches && !host.hidden && !sleeping && !document.hidden && !media.matches && host.isConnected;
+  const visible = () => !host.hidden && !sleeping && !document.hidden && !media.matches && host.isConnected;
+  const active = () => !mobile.matches && visible();
   const lengths = [6,8,8,4,5,8,6,6,6];
   const delays = [160,85,85,170,125,165,230,145,210];
 
@@ -344,7 +349,7 @@ window.mountFurina = function (atlas, statusKey, config) {
   };
   const bags = new Map();
   function speak(scene) {
-    if (tips.enabled === false || !active() || drag || moving) return;
+    if (tips.enabled === false || !visible() || drag || moving) return;
     const pool = lines[scene];
     let bag = bags.get(scene);
     if (!bag?.length) {
@@ -355,12 +360,14 @@ window.mountFurina = function (atlas, statusKey, config) {
     const line = choices[Math.floor(Math.random() * choices.length)] || bag[0];
     bag.splice(bag.indexOf(line), 1);
     bubble.textContent = line;
-    bubble.style.right = host.offsetLeft < 70 ? 'auto' : '0';
-    bubble.style.top = host.offsetTop < 150 ? '100%' : 'auto';
-    bubble.style.bottom = host.offsetTop < 150 ? 'auto' : '100%';
+    if (!mobile.matches) {
+      bubble.style.right = host.offsetLeft < 70 ? 'auto' : '0';
+      bubble.style.top = host.offsetTop < 150 ? '100%' : 'auto';
+      bubble.style.bottom = host.offsetTop < 150 ? 'auto' : '100%';
+    }
     bubble.hidden = false;
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => { bubble.hidden = true; }, 6500);
+    hideTimer = setTimeout(() => { bubble.hidden = true; }, mobile.matches ? 5000 : 6500);
   }
 
   function react(row) {
@@ -372,7 +379,28 @@ window.mountFurina = function (atlas, statusKey, config) {
     if (!action && !moving && !drag) play(3);
     speak('chat');
   }
+  const interval = tips.interval > 0 ? tips.interval : 60000;
+  let mobileTimer, lastScroll = -Infinity;
+  function scheduleDialogue() {
+    if (!mobile.matches || !visible() || tips.enabled === false) return;
+    mobileTimer = setTimeout(tryDialogue, Math.round(interval * (1 + Math.random())));
+  }
+  function tryDialogue() {
+    const wait = 1800 - (performance.now() - lastScroll);
+    if (wait > 0) {
+      mobileTimer = setTimeout(tryDialogue, wait);
+      return;
+    }
+    speak('chat');
+    scheduleDialogue();
+  }
+  listen(window, 'scroll', () => {
+    if (!mobile.matches) return;
+    lastScroll = performance.now();
+    bubble.hidden = true;
+  });
   function pause() {
+    clearTimeout(mobileTimer);
     peek(false);
     clearTimeout(timer);
     clearTimeout(hideTimer);
@@ -392,11 +420,16 @@ window.mountFurina = function (atlas, statusKey, config) {
     host.classList.toggle('mobile', mobile.matches);
     find('#wake').disabled = mobile.matches;
     if (mobile.matches || sleeping) peek(true);
+    if (mobile.matches) {
+      bubble.style.top = bubble.style.right = bubble.style.bottom = '';
+      scheduleDialogue();
+      return;
+    }
     if (!active()) return;
     if (host.style.left) place(host.offsetLeft, host.offsetTop);
     play(3);
     if (behavior.roam !== false) roamTimer = setTimeout(wander, 5000);
-    if (tips.enabled !== false) quoteTimer = setInterval(() => { if (bubble.hidden && !action) chat(); }, tips.interval > 0 ? tips.interval : 60000);
+    if (tips.enabled !== false) quoteTimer = setInterval(() => { if (bubble.hidden && !action) chat(); }, interval);
   }
   function sleep(value) {
     sleeping = value;
