@@ -48,15 +48,18 @@ function mount(config = {}) {
 }
 
 test('swiping before the hold threshold leaves native scrolling enabled',()=>{
-  const {fire,timers,context,host}=mount();
+  const {fire,timers,context,classes,find}=mount();
   fire('touchstart',320);
   assert.equal(fire('touchmove',290),false);
   assert.equal(timers.has(380),false);
   context.scrollY=100;
   context.window.scroll();
-  assert.match(host.style.transform,/translateX/);
+  assert.ok(classes.has('peeking'));
+  assert.ok(!classes.has('left-edge'));
+  assert.equal(find('#wake').hidden,false);
   timers.get(550)();
-  assert.equal(host.style.transform,'');
+  assert.ok(!classes.has('peeking'));
+  assert.equal(find('#wake').hidden,true);
 });
 
 test('long press opens controls and a slow drag docks on the chosen side',()=>{
@@ -181,4 +184,17 @@ test('mouse release survives hover and can be caught mid-flight',()=>{
   const x=host.style.left;
   step(16);
   assert.equal(host.style.left,x);
+});
+
+test('sleep peeks from the nearest edge and wake restores the character',()=>{
+  const {host,classes,find,storage}=mount();
+  host.style.left='4px';
+  find('#sleep').onclick();
+  assert.ok(classes.has('peeking') && classes.has('left-edge'));
+  assert.equal(find('#wake').hidden,false);
+  assert.equal(storage.get('status'),'sleep');
+  find('#wake').onclick();
+  assert.equal(find('#wake').hidden,true);
+  assert.equal(host.style.left,'4px');
+  assert.equal(storage.get('status'),'active');
 });

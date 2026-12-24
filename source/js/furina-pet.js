@@ -13,24 +13,38 @@ window.mountFurina = function (atlas, statusKey, config) {
       button{border:0;cursor:pointer;padding:0;background:none;color:inherit}
       canvas{display:block;width:144px;height:156px;touch-action:none;cursor:grab}
       canvas:active{cursor:grabbing}
-      nav,aside,#wake{background:#f6fafff5;color:#20375b;box-shadow:0 4px 20px #12295526;
+      nav,aside{background:#f6fafff5;color:#20375b;box-shadow:0 4px 20px #12295526;
         border:1px solid #aac7eb80;border-radius:16px;font:13px/1.6 system-ui}
       nav{display:flex;justify-content:center;opacity:0;transition:opacity .2s}
       :host(:hover) nav,nav:focus-within{opacity:1}
-      nav button,#wake{padding:5px 7px}
+      nav button{padding:5px 7px}
       nav button:hover{color:#0963bf}
       aside{position:absolute;bottom:100%;width:210px;box-sizing:border-box;
         padding:11px 14px;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}
+      #wake{position:fixed;width:56px;height:63px;right:0;bottom:24px;
+        background:transparent url(/img/furina/peek-right.webp) center/contain no-repeat;
+        filter:drop-shadow(0 2px 3px #071a4940);animation:peek-right .3s ease-out;
+        border-radius:50% 0 0 50%;touch-action:manipulation}
+      :host(.left-edge) #wake{left:0;right:auto;background-image:url(/img/furina/peek-left.webp);
+        border-radius:0 50% 50% 0;animation-name:peek-left}
+      #wake:focus-visible{outline:2px solid #5bcafa;outline-offset:-3px}
+      @keyframes peek-left{from{transform:translateX(-65%)}70%{transform:translateX(3%)}}
+      @keyframes peek-right{from{transform:translateX(65%)}70%{transform:translateX(-3%)}}
+      :host(.peeking) section{visibility:hidden;pointer-events:none}
+      :host(.peeking){pointer-events:none}
+      :host(.peeking) #wake{pointer-events:auto}
+      :host(.peeking) nav{visibility:hidden!important}
       [hidden]{display:none!important}
       @media(max-width:767px){
         :host{right:8px;bottom:calc(12px + env(safe-area-inset-bottom));line-height:0;
-          padding-bottom:env(safe-area-inset-bottom);-webkit-touch-callout:none;transition:transform .25s}
+          padding-bottom:env(safe-area-inset-bottom);-webkit-touch-callout:none;}
+        #wake{width:44px;height:50px}
         canvas{width:88px;height:auto;touch-action:auto}
         :host(.reading) canvas{width:80px}
         :host(.quiet) canvas{opacity:.65}
         nav{position:absolute;width:168px;visibility:hidden;pointer-events:none}
         :host(.menu) nav,nav:focus-within{opacity:1;visibility:visible;pointer-events:auto}
-        nav button,#wake{min-height:44px}
+        nav button{min-height:44px}
         aside{width:min(185px,90vw);font-size:12px;max-height:35vh;overflow:hidden}
       }
       @media(prefers-reduced-motion:reduce){:host{display:none}}
@@ -38,7 +52,7 @@ window.mountFurina = function (atlas, statusKey, config) {
     <aside hidden></aside>
     <section><button title="点一点，或拖动芙宁娜" aria-label="和芙宁娜互动"><canvas width="192" height="208"></canvas></button>
     <nav><button id="roam">停驻</button><button id="quote">聊聊</button><button id="sleep">休息</button></nav></section>
-    <button id="wake" hidden>唤醒芙宁娜</button>`;
+    <button id="wake" hidden title="唤醒芙宁娜" aria-label="唤醒芙宁娜"></button>`;
   const find = selector => root.querySelector(selector);
   const canvas = find('canvas');
   const ctx = canvas.getContext('2d');
@@ -358,6 +372,28 @@ window.mountFurina = function (atlas, statusKey, config) {
     const rect = document.querySelector('.post-content')?.getBoundingClientRect();
     host.classList.toggle('reading', !!rect && rect.top < innerHeight && rect.bottom > 0);
   }
+  // Keep the full-size layout in place so returning from the edge never loses the drag position.
+  function peek(show) {
+    const wake = find('#wake');
+    if (show) {
+      const left = host.offsetLeft + host.offsetWidth / 2 < innerWidth / 2;
+      host.classList.toggle('left-edge', left);
+      const height = mobile.matches ? 50 : 63;
+      const center = host.offsetTop + host.offsetHeight / 2;
+      wake.style.top = Math.max(4, Math.min(innerHeight - height - 12, center - height / 2)) + 'px';
+    }
+    host.classList.toggle('peeking', show);
+    wake.hidden = !show;
+  }
+
+  function returnFromEdge() {
+    clearTimeout(scrollTimer);
+    scrollTimer = null;
+    peek(false);
+    readingMode();
+    if (behavior.roam !== false && !pinned) dock();
+  }
+
   listen(window, 'scroll', () => {
     if (!mobile.matches || !active() || drag) return;
     const delta = Math.abs(scrollY - lastScroll);
@@ -366,15 +402,9 @@ window.mountFurina = function (atlas, statusKey, config) {
     stopTravel();
     closeMenu();
     bubble.hidden = true;
-    const sign = host.offsetLeft < innerWidth / 2 ? -1 : 1;
-    host.style.transform = 'translateX(' + sign * 72 + '%)';
+    if (!scrollTimer) peek(true);
     clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(() => {
-      scrollTimer = null;
-      host.style.transform = '';
-      readingMode();
-      if (behavior.roam !== false && !pinned) dock();
-    }, 550);
+    scrollTimer = setTimeout(returnFromEdge, 550);
   });
   canvas.onpointerdown = e => {
     if (behavior.draggable === false || e.button || drag || e.pointerType === 'touch') return;
@@ -425,6 +455,7 @@ window.mountFurina = function (atlas, statusKey, config) {
     bubble.hidden = true;
     stopTravel();
     if (host.style.left) place(host.offsetLeft, host.offsetTop);
+    if (sleeping || scrollTimer) peek(true);
   });
 
   // Original lines grouped by scene. Draw without replacement within each scene.
@@ -484,7 +515,7 @@ window.mountFurina = function (atlas, statusKey, config) {
   function pause() {
     [holdTimer,tapTimer,scrollTimer,quietTimer].forEach(clearTimeout);
     touch = tapTimer = scrollTimer = null;
-    host.style.transform = '';
+    peek(false);
     closeMenu();
     clearTimeout(timer);
     clearTimeout(hideTimer);
@@ -502,8 +533,7 @@ window.mountFurina = function (atlas, statusKey, config) {
     host.hidden = config.mobile === false && mobile.matches;
     if (host.hidden) return;
     host.classList.remove('quiet');
-    find('section').hidden = sleeping;
-    find('#wake').hidden = !sleeping;
+    if (sleeping) peek(true);
     if (!active()) return;
     if (host.style.left) place(host.offsetLeft, host.offsetTop);
     if (mobile.matches) {
@@ -530,13 +560,31 @@ window.mountFurina = function (atlas, statusKey, config) {
   find('#quote').hidden = tips.enabled === false;
   find('#quote').onclick = () => { closeMenu(); wakeActivity(); chat(); };
   find('#sleep').onclick = () => sleep(true);
-  find('#wake').onclick = () => { sleep(false); speak('wake'); };
+  find('#wake').onclick = () => {
+    if (sleeping) sleep(false);
+    else {
+      clearTimeout(scrollTimer);
+      scrollTimer = null;
+      peek(false);
+      wakeActivity();
+      play(3);
+    }
+    speak('wake');
+  };
   listen(document, 'visibilitychange', refresh);
   listen(media, 'change', refresh);
   listen(mobile, 'change', refresh);
   listen(window, 'storage', e => {
     if (e.key === statusKey) { sleeping = e.newValue === 'sleep'; refresh(); }
   });
+  // Load only with the pet, never during the blog's initial render.
+  if (typeof Image !== 'undefined') {
+    for (const side of ['left', 'right']) {
+      const image = new Image();
+      image.fetchPriority = 'low';
+      image.src = '/img/furina/peek-' + side + '.webp';
+    }
+  }
   document.body.appendChild(host);
   refresh();
   return { destroy() { pause(); controller.abort(); host.remove(); } };
