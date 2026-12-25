@@ -149,12 +149,21 @@ test('generated pages contain no OpenKounter configuration or runtime', () => {
   assertNoOpenKounterIntegration(articleMention);
 });
 
-test('generated Waline comments use the upstream ESM client and retained server', () => {
-  const comments = read('public/comments/index.html');
-
-  assert.match(comments, /<script type="module">[\s\S]*import\('https:\/\/lib\.baomitu\.com\/waline\/3\.6\.0\/waline\.js'\)/);
-  assert.match(comments, /"serverURL":"https:\/\/waline\.phlin\.cn\/"/);
-  assert.doesNotMatch(comments, /qiuniu\.phlin\.cn\/static\/waline\.js/);
+test('comments and articles lazy-load the installed Waline client and stylesheet', () => {
+  const { version } = require('@waline/client/package.json');
+  const prefix = '/scripts/vendor/waline/' + version + '/';
+  const dist = path.dirname(require.resolve('@waline/client/style'));
+  for (const file of ['waline.js', 'waline.css']) {
+    assert.equal(read('public' + prefix + file), fs.readFileSync(path.join(dist, file), 'utf8'));
+  }
+  for (const file of ['comments', '2026/08/09/ai-agent-workflow']) {
+    const html = read('public/' + file + '/index.html');
+    assert.ok(html.includes("import('" + prefix + "waline.js')"));
+    assert.ok(html.includes("createCssLink('" + prefix + "waline.css')"));
+    assert.ok(html.includes('"serverURL":"https://waline.phlin.cn/"'));
+    assert.ok(html.includes("Fluid.utils.loadComments('#waline'"));
+    assert.ok(!html.includes('lib.baomitu.com/waline/'));
+  }
 });
 
 test('generated pet uses the local atlas and retains degradation policy', () => {

@@ -92,16 +92,19 @@ test('production transitive dependency floors exclude audited high advisories', 
     'anymatch>picomatch': '^2.3.2',
     'readdirp>picomatch': '^2.3.2',
     'micromatch>picomatch': '^2.3.2',
+    'cross-spawn': '^7.1.1',
+    parse5: '^8.1.1',
+    domutils: '4.1.2',
     'jsdom>form-data': '^4.0.6',
-    'jsdom>ws': '^8.21.0',
+    'jsdom>ws': '^8.23.0',
     'hexo-front-matter>js-yaml': '^4.3.2',
     'hexo>js-yaml': '^4.3.2',
     nanoid: '^3.3.20',
     browserslist: '^4.29.5',
     compression: '^1.8.2',
-    dompurify: '^3.4.17',
+    dompurify: '^3.5.1',
     'hexo-server>compression': '^1.8.2',
-    'hexo-renderer-marked>dompurify': '^3.4.17'
+    'hexo-renderer-marked>dompurify': '^3.5.1'
   });
 });
 

@@ -3,8 +3,8 @@
   <script<%- is_post() ? ' data-fluid-page' : '' %> type="module">
     const signal = Fluid.page.signal;
     Fluid.utils.loadComments('#waline', function() {
-      Fluid.utils.createCssLink('<%= url_join(theme.static_prefix.waline, 'waline.css') %>')
-      import('<%= url_join(theme.static_prefix.waline, 'waline.js') %>').then(({ init }) => {
+      Fluid.utils.createCssLink('<%= waline_asset('waline.css') %>')
+      import('<%= waline_asset('waline.js') %>').then(({ init }) => {
         var options = Object.assign(
           <%- JSON.stringify(theme.waline || {}) %>,
           {

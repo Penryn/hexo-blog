@@ -127,12 +127,14 @@ minify:
     enable: true
     exclude:
       - "*.min.js"
+      - "scripts/vendor/waline/**"
   css:
     enable: true
     options:
       targets: ">= 0.5%, not dead"
     exclude:
       - "*.min.css"
+      - "scripts/vendor/waline/**"
   image:
     enable: true
     options:

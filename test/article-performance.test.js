@@ -21,7 +21,7 @@ test('article scripts are deferred and match generated asset hashes', () => {
 test('home and article use local common dependencies and a smaller mobile banner', () => {
   for (const html of [read('index.html').toString(), post]) {
     assert.match(html, /media="\(max-width: 767px\)" href="\/img\/banner\/hero-mobile.webp"/);
-    assert.match(html, /media="\(width > 767px\)" href="https:\/\/qiuniu.phlin.cn\/bucket\/hero.webp"/);
+    assert.match(html, /media="\(width (?:>|&gt;) 767px\)" href="https:\/\/qiuniu.phlin.cn\/bucket\/hero.webp"/);
     assert.doesNotMatch(html, /<(?:script|link)[^>]+(?:src|href)="https:\/\/lib\.baomitu\.com/);
     for (const [, path] of html.matchAll(/(?:src|href)="\/(lib\/[^"]+)"/g)) {
       assert.ok(read(path).length > 0, path);
