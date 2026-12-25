@@ -174,21 +174,25 @@
   }
 
   .danmaku-item:hover {
-    z-index: 1;
+    z-index: 2;
+    animation-play-state: paused;
+    background-color: var(--board-bg-color);
     scale: 1.04;
     border-color: var(--accent);
     box-shadow: 0 5px 18px #152e4a38;
   }
-
-  /* Only hold the hovered message and those trailing it in this lane. */
-  .danmaku-item:hover, .danmaku-item:hover ~ .danmaku-item {
-    animation-play-state: paused;
-  }
 }
 
+.danmaku-item.is-retiring {
+  z-index: 1;
+  animation-play-state: paused;
+  pointer-events: none;
+}
+
+/* Translate before hover scaling so zoom never magnifies the distance travelled. */
 @keyframes danmu-slide {
-  from { transform: translate3d(0, -50%, 0); }
-  to { transform: translate3d(calc(-100vw - 100%), -50%, 0); }
+  from { translate: 0 -50%; }
+  to { translate: calc(-100vw - 100%) -50%; }
 }
 
 @media (max-width: 767px) {

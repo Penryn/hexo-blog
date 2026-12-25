@@ -84,7 +84,7 @@ Fluid.plugins = {
 
     var imageSelector = selector || `.markdown-body > p > img, .markdown-body > figure > img,
       .markdown-body > p > a.fancybox, .markdown-body > figure > a.fancybox`;
-    var targets = document.querySelectorAll(imageSelector);
+    var targets = imageSelector instanceof HTMLElement ? [imageSelector] : document.querySelectorAll(imageSelector);
 
     for (const target of targets) {
       var figcaption = target.nextElementSibling;
@@ -114,6 +114,49 @@ Fluid.plugins = {
         target.parentNode.insertBefore(caption, target.nextSibling);
       }
     }
+  },
+
+  walineImages(root, signal) {
+    const selector = '.wl-card > .wl-content img:not(.wl-emoji)';
+    const processed = new WeakSet();
+    function enhance(image) {
+      if (processed.has(image)) return;
+      processed.add(image);
+      Fluid.plugins.imageCaption(image);
+      // Guestbook pages don't load the article's jQuery image viewer.
+      if (!CONFIG.image_zoom.enable || image.closest('a, button') || !window.HTMLDialogElement) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'comment-zoom';
+      button.setAttribute('aria-label', image.alt || '查看大图');
+      image.before(button);
+      button.append(image);
+      button.addEventListener('click', () => {
+        const viewer = document.createElement('dialog');
+        const full = document.createElement('img');
+        full.alt = image.alt;
+        full.src = image.currentSrc || image.src;
+        viewer.className = 'comment-viewer';
+        viewer.setAttribute('aria-label', image.alt || '查看大图');
+        viewer.append(full);
+        viewer.addEventListener('click', () => viewer.close());
+        viewer.addEventListener('close', () => viewer.remove(), { once: true });
+        root.after(viewer);
+        viewer.showModal();
+      });
+    }
+    function scan(node) {
+      if (node.nodeType !== 1) return;
+      if (node.matches(selector)) enhance(node);
+      else node.querySelectorAll(selector).forEach(enhance);
+    }
+    scan(root);
+    // Waline appends more cards when the reader loads another page.
+    const observer = new MutationObserver(records => {
+      for (const record of records) record.addedNodes.forEach(scan);
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
   },
 
   codeWidget() {

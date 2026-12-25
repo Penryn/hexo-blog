@@ -389,3 +389,27 @@ figure.highlight > table {
     transform: none;
   }
 }
+
+#waline .comment-zoom, dialog.comment-viewer {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+#waline .image-caption {
+  color: var(--sec-text-color);
+  font-size: 0.85em;
+}
+
+dialog.comment-viewer[open], dialog.comment-viewer img {
+  display: block;
+  max-width: 94vw;
+  max-height: 90vh;
+  cursor: zoom-out;
+}
+
+dialog.comment-viewer::backdrop {
+  background: rgb(0 0 0 / 75%);
+}

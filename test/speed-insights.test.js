@@ -58,7 +58,8 @@ test('built site boots Speed Insights from its local vendor module after idle lo
   const vendorModule = read('public/scripts/vendor/speed-insights.mjs');
 
   assert.match(html, /requestIdleCallback\(loadSpeedInsights, \{ timeout: 2000 \}\)/);
-  assert.match(html, /s\.src = '\/scripts\/speed-insights\.js'/);
+  const hash = require('node:crypto').createHash('sha256').update(bootstrap).digest('hex').slice(0, 12);
+  assert.ok(html.includes("s.src = '/scripts/speed-insights.js?v=" + hash + "'"));
   assert.match(bootstrap, /from\s*["']\/scripts\/vendor\/speed-insights\.mjs["']/);
   assert.doesNotMatch(bootstrap, /https?:\/\/|unpkg\.com|jsdelivr\.net/);
   assert.doesNotMatch(vendorModule, /(?:from\s+|import\s*\()['"]https?:\/\//);

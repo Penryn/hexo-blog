@@ -15,11 +15,7 @@
         if (signal.aborted) return;
         const instance = init(options);
         signal.addEventListener('abort', () => instance?.destroy?.(), { once: true });
-        Fluid.utils.waitElementVisible('#waline .vcontent', () => {
-          var imgSelector = '#waline .vcontent img:not(.vemoji)';
-          Fluid.plugins.imageCaption(imgSelector);
-          Fluid.plugins.fancyBox(imgSelector);
-        })
+        Fluid.plugins.walineImages(document.getElementById('waline'), signal);
       });
     });
   </script>

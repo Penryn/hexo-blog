@@ -163,6 +163,8 @@ test('comments and articles lazy-load the installed Waline client and stylesheet
     assert.ok(html.includes('"serverURL":"https://waline.phlin.cn/"'));
     assert.ok(html.includes("Fluid.utils.loadComments('#waline'"));
     assert.ok(!html.includes('lib.baomitu.com/waline/'));
+    assert.ok(html.includes("Fluid.plugins.walineImages(document.getElementById('waline'), signal)"));
+    assert.doesNotMatch(html, /#waline \.vcontent/);
   }
 });
 

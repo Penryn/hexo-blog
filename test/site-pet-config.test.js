@@ -75,7 +75,8 @@ test('generated pages load local pet scripts without external quotes', () => {
   let previous = start;
   for (const source of expectedOrder) {
     assert.ok(!sources.includes(source), source);
-    const index = html.indexOf(source, start);
+    const hash = require('node:crypto').createHash('sha256').update(read('public' + source)).digest('hex').slice(0, 12);
+    const index = html.indexOf(source + '?v=' + hash, start);
     assert.ok(index > previous, source);
     previous = index;
   }

@@ -40,17 +40,30 @@ class EasyDanmaku {
     this.pump();
   }
 
-  update(messages) {
+  update(messages, prioritizeNew = false) {
     if (JSON.stringify(messages) === JSON.stringify(this.messages)) return;
+    const previous = new Map(this.messages.map(message => [message.id, message]));
+    const current = new Map(messages.map(message => [message.id, message]));
     this.messages = messages;
-    const current = new Set(messages.map(message => message.id));
     for (const [id, item] of this.active) {
-      if (!current.has(id)) {
+      const next = current.get(id);
+      if (!next) {
         item.remove();
         this.active.delete(id);
+        continue;
+      }
+      const old = previous.get(id);
+      if (old.text !== next.text || old.nick !== next.nick || old.avatar !== next.avatar) {
+        // Keep the running animation and its footprint until the next pass.
+        item.style.width = item.offsetWidth + 'px';
+        this.renderItem(item, next);
+        item.title = next.nick + '：' + next.text;
       }
     }
-    this.pending = messages.filter(message => !this.active.has(message.id));
+    // Loading another page must not move earlier messages back to the front.
+    this.pending = this.pending.map(message => current.get(message.id)).filter(Boolean);
+    const additions = messages.filter(message => !previous.has(message.id));
+    this.pending = prioritizeNew ? additions.concat(this.pending) : this.pending.concat(additions);
     this.pump();
   }
 
@@ -64,10 +77,10 @@ class EasyDanmaku {
     clearTimeout(this.timer);
     if (!this.pending.length || !this.width) return;
     if (this.paused && !this.firstBatch) return;
-    const available = this.lanes.filter(({ row, gap }) => {
-      const tail = row.lastElementChild;
-      return !tail || tail.getBoundingClientRect().right <= this.width - gap;
-    });
+    // After an overtake the rightmost moving bubble may no longer be the last child.
+    const available = this.lanes.filter(({ row, gap }) =>
+      Array.from(row.children).every(item =>
+        item.matches(':hover, .is-retiring') || item.getBoundingClientRect().right <= this.width - gap));
     // With only a few messages, prefer lanes that are readable across the whole page.
     if (this.messages.length <= this.lanes.length && available.length > this.pending.length) {
       const bounds = this.container.getBoundingClientRect();
@@ -88,7 +101,7 @@ class EasyDanmaku {
       this.active.set(message.id, item);
       lane.row.append(item);
       batch.push({ item, lane });
-      item.addEventListener('animationend', () => {
+      const finish = () => {
         item.remove();
         if (this.active.get(message.id) !== item) return;
         this.active.delete(message.id);
@@ -97,7 +110,22 @@ class EasyDanmaku {
           if (current) this.pending.push(current);
         }
         this.pump();
-      }, { once: true });
+      };
+      item.addEventListener('animationend', finish, { once: true });
+      item.addEventListener('pointerleave', () => {
+        if (this.active.get(message.id) !== item || item.matches('.is-retiring')) return;
+        const rect = item.getBoundingClientRect();
+        const blocked = Array.from(lane.row.children).some(other => {
+          if (other === item || other.matches('.is-retiring')) return false;
+          const sibling = other.getBoundingClientRect();
+          return sibling.left < rect.right + 8 && sibling.right > rect.left - 8;
+        });
+        // Equal-speed bubbles would stay overlapped forever. Requeue the held one.
+        if (blocked) {
+          item.classList.add('is-retiring');
+          item.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = finish;
+        }
+      });
     }
     // Read widths together before setting durations to avoid reflow for each item.
     const widths = batch.map(({ item }) => item.offsetWidth);
@@ -122,9 +150,14 @@ class EasyDanmaku {
     if (!this.paused && this.pending.length) this.timer = setTimeout(() => this.pump(), 400);
   }
 
-  createItem({ nick, text, avatar, tone }) {
+  createItem(message) {
     const item = document.createElement('div');
     item.className = 'danmaku-item';
+    this.renderItem(item, message);
+    return item;
+  }
+
+  renderItem(item, { nick, text, avatar, tone }) {
     item.dataset.tone = tone;
     if (text.length > 15 || nick.length > 7) item.title = nick + '：' + text;
     const icon = document.createElement('span');
@@ -143,7 +176,6 @@ class EasyDanmaku {
     const body = document.createElement('span');
     body.className = 'danmu-text';
     body.textContent = text;
-    item.append(icon, name, body);
-    return item;
+    item.replaceChildren(icon, name, body);
   }
 }

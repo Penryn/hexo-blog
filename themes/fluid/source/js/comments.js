@@ -26,7 +26,7 @@
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const endpoint = new URL('api/comment', config.serverURL.replace(/\/?$/, '/'));
   endpoint.search = new URLSearchParams({
-    path: config.page, page: 1, pageSize: 100, sortBy: 'insertedAt_desc'
+    path: config.page, pageSize: 100, sortBy: 'insertedAt_desc'
   });
 
   // Use an inert template to read Waline markup. Only plain text reaches the wall.
@@ -44,7 +44,7 @@
   function parseComments(response) {
     const rows = [response, response?.data, response?.data?.data, response?.comments].find(Array.isArray);
     if (!rows || response.errno) throw new Error('Invalid comment response');
-    const unique = new Map();
+    const messages = [];
     for (const row of rows) {
       if (!row || (row.status && row.status !== 'approved')) continue;
       const text = formatComment(row.comment || row.content || '');
@@ -52,9 +52,9 @@
       const nick = String(row.nick || row.nickname || '').trim() || '匿名';
       const avatar = /^https:\/\//i.test(row.avatar) ? row.avatar : '';
       const id = row.objectId || JSON.stringify([nick, text]);
-      unique.set(id, { id, nick, text, avatar, tone: unique.size % 4 });
+      messages.push({ id, nick, text, avatar, tone: messages.length % 4 });
     }
-    return [...unique.values()];
+    return messages;
   }
 
   let paused = motion.matches;
@@ -64,25 +64,61 @@
   let delay = 15000;
   try { hidden = localStorage.getItem('danmu-hidden') === 'true'; } catch {}
 
+  const pages = [];
+  let historyPage = 2;
+
+  async function loadPage(page, controller) {
+    const url = new URL(endpoint);
+    url.searchParams.set('page', page);
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error('Failed to load comments');
+      const result = await response.json();
+      if (request !== controller) return;
+      const rows = parseComments(result);
+      const total = Number(result.data?.totalPages ?? result.totalPages);
+      const pageCount = Number.isSafeInteger(total) && total > 0 ? total : 1;
+      if (page === 1) {
+        if (pages.length > pageCount) pages.length = pageCount;
+        if (historyPage > pageCount) historyPage = 2;
+      }
+      pages[page - 1] = rows;
+      // Inserts can shift a comment across a page boundary. Prefer the newer page.
+      const unique = new Map();
+      for (const batch of pages) {
+        for (const message of batch) {
+          if (!unique.has(message.id)) unique.set(message.id, message);
+        }
+      }
+      const messages = [...unique.values()];
+      danmu.update(messages, page === 1);
+      play.disabled = !messages.length;
+      status.textContent = messages.length ? welcome : '还没有留言，来写第一条吧！';
+      return pageCount;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   async function refresh() {
     const controller = new AbortController();
     request = controller;
-    const timeout = setTimeout(() => controller.abort(), 10000);
     try {
-      const response = await fetch(endpoint, { signal: controller.signal });
-      if (!response.ok) throw new Error('Failed to load comments');
-      const messages = parseComments(await response.json());
+      // Show new comments immediately. Rotate through one older page per poll.
+      const total = await loadPage(1, controller);
       if (request !== controller) return;
-      danmu.update(messages);
-      play.disabled = !messages.length;
-      status.textContent = messages.length ? welcome : '还没有留言，来写第一条吧！';
+      if (total > 1 && (!paused || !danmu.messages.length)) {
+        await loadPage(historyPage, controller);
+        if (request !== controller) return;
+        historyPage = historyPage < total ? historyPage + 1 : 2;
+      }
       delay = 15000;
     } catch {
       if (request !== controller) return;
       if (!danmu.messages.length) status.textContent = '弹幕暂时加载失败，稍后自动重试';
       delay = Math.min(delay * 2, 60000);
     } finally {
-      clearTimeout(timeout);
       if (request === controller) {
         request = null;
         if (!paused || !danmu.messages.length) timer = setTimeout(refresh, delay);
