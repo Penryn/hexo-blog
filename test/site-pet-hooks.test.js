@@ -41,7 +41,7 @@ function createFakeTimers() {
   };
 }
 
-function createLoaderHarness({ reducedMotion = false, saveData = false } = {}) {
+function createLoaderHarness({ small = false, offline = false, reducedMotion = false, saveData = false } = {}) {
   const localStorage = createMemoryStorage();
   const timers = createFakeTimers();
   const elements = new Map();
@@ -100,7 +100,7 @@ function createLoaderHarness({ reducedMotion = false, saveData = false } = {}) {
     cancelIdleCallback() {},
     clearTimeout: timers.clearTimeout,
     matchMedia(query) {
-      return { matches: reducedMotion && query === '(prefers-reduced-motion: reduce)' };
+      return { matches: query.includes('max-width') ? small : reducedMotion && query === '(prefers-reduced-motion: reduce)' };
     },
     requestIdleCallback(callback) {
       callback();
@@ -111,7 +111,11 @@ function createLoaderHarness({ reducedMotion = false, saveData = false } = {}) {
   const context = { console: quietConsole, document, navigator, Promise, window };
   vm.runInNewContext(read('public/site-pet-config.js'), context);
   const scripts = [];
-  context.Image = class { decode() { return Promise.resolve(); } };
+  context.Image = class {
+    naturalWidth = small ? 384 : 1536;
+    naturalHeight = small ? 208 : 2288;
+    decode() { return offline && this.src.startsWith('https:') ? Promise.reject(new Error('offline')) : Promise.resolve(); }
+  };
   document.head.appendChild = script => {
     scripts.push(script.src);
     window.mountFurina = (atlas, key, tips) => {
@@ -125,11 +129,11 @@ function createLoaderHarness({ reducedMotion = false, saveData = false } = {}) {
   return { scripts, window, mounts: capturedOptions, events: shownMessages };
 }
 
-test('the pet loads only local assets and receives the quote config', async () => {
+test('the pet loads the local player and desktop CDN sprite', async () => {
   const h = createLoaderHarness();
   await Promise.resolve();
-  assert.deepEqual(h.scripts, ['/js/furina-pet.js?v=peek1']);
-  assert.equal(h.mounts[0].src, '/img/furina/spritesheet.webp?v=peek1');
+  assert.deepEqual(h.scripts, ['/js/furina-pet.js?v=mobile1']);
+  assert.equal(h.mounts[0].src, 'https://qiuniu.phlin.cn/blog/pets/furina/v1.webp');
   assert.equal(h.mounts[0].tips.dialogue.enabled, true);
   assert.equal(h.mounts[0].tips.behavior.roam, true);
 });
@@ -163,4 +167,14 @@ test('SitePet stores display and sleep preferences under its own keys', async ()
   sitePetHooks.toggle();
   assert.equal(localStorage.getItem('sitePet:enabled'), '1');
   assert.equal(localStorage.getItem('sitePet:status'), 'active');
+});
+
+test('mobile uses the small CDN sheet and both sizes fall back on failure', async () => {
+  const mobile = createLoaderHarness({ small:true });
+  const offline = createLoaderHarness({ offline:true });
+  const small = createLoaderHarness({ small:true, offline:true });
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(mobile.mounts[0].src,'https://qiuniu.phlin.cn/blog/pets/furina/mobile-v1.webp');
+  assert.equal(offline.mounts[0].src,'/img/furina/spritesheet.webp?v=peek1');
+  assert.equal(small.mounts[0].src,'/img/furina/mobile.webp?v=1');
 });

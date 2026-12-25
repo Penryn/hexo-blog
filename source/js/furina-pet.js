@@ -259,7 +259,8 @@ window.mountFurina = function (atlas, statusKey, config) {
   function blink(left, closed = false) {
     const col = (left ? 4 : 6) + Number(closed);
     portrait.clearRect(0, 0, 180, 202);
-    portrait.drawImage(atlas, col * 192 + 6, 627, 180, 202, 0, 0, 180, 202);
+    const compact = atlas.naturalWidth === 384;
+    portrait.drawImage(atlas, (compact ? Number(closed) : col) * 192 + 6, compact ? 3 : 627, 180, 202, 0, 0, 180, 202);
     if (!document.hidden && !media.matches) {
       blinkTimer = setTimeout(() => blink(left, !closed), closed ? 150 : 2300 + Math.random() * 1800);
     }

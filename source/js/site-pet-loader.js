@@ -99,6 +99,12 @@
     };
   }
   var spritePet = null;
+  const compact = window.matchMedia('(max-width:767px), (hover:none) and (pointer:coarse)');
+  compact.addEventListener?.('change', () => {
+    if (!spritePet && !window.__sitePet_loading) return;
+    unloadSitePet();
+    requestStart();
+  });
   function loadSitePet() {
     if (!shouldLoad()) return;
     if (window.__sitePet_loading || window.__sitePet_loaded) { return; }
@@ -110,20 +116,47 @@
       console.warn('[Furina] load failed', error);
     }
     // Fetch the player and its atlas concurrently after the initial page load.
-    var atlas = new Image();
-    atlas.src = '/img/furina/spritesheet.webp?v=peek1';
+    const small = compact.matches;
+    const local = small ? '/img/furina/mobile.webp?v=1' : '/img/furina/spritesheet.webp?v=peek1';
+    const cdn = small ? cfg.sprite?.mobile : cfg.sprite?.desktop;
+    const atlas = new Image();
+    let ready = false, decoded = false;
     function mountSprite() {
-      if (!isLoadSessionActive(sessionId)) return;
-      atlas.decode().then(function () {
-        if (sessionId !== window.__sitePet_load_session) return;
-        window.__sitePet_loading = false;
-        if (!shouldLoad()) return;
+      ready = true;
+      if (!decoded || !isLoadSessionActive(sessionId)) return;
+      window.__sitePet_loading = false;
+      if (!shouldLoad()) return;
+      try {
         spritePet = window.mountFurina(atlas, statusStorageKey, cfg);
         window.__sitePet_loaded = true;
-      }).catch(failSprite);
+      } catch (error) { failSprite(error); }
     }
+    function fetchSprite(url, remote) {
+      let expired = false;
+      function fallback() {
+        if (expired || !isLoadSessionActive(sessionId)) return;
+        expired = true;
+        fetchSprite(local, false);
+      }
+      const timeout = remote ? window.setTimeout(fallback, 5000) : null;
+      atlas.src = url;
+      atlas.decode().then(() => {
+        window.clearTimeout(timeout);
+        if (expired || !isLoadSessionActive(sessionId)) return;
+        if (atlas.naturalWidth !== (small ? 384 : 1536) || atlas.naturalHeight !== (small ? 208 : 2288)) {
+          throw new Error('Unexpected sprite dimensions');
+        }
+        decoded = true;
+        if (ready) mountSprite();
+      }).catch(error => {
+        window.clearTimeout(timeout);
+        if (remote) fallback();
+        else failSprite(error);
+      });
+    }
+    fetchSprite(cdn || local, !!cdn);
     if (window.mountFurina) mountSprite();
-    else loadScriptWithTimeout('/js/furina-pet.js?v=peek1', mountSprite, failSprite);
+    else loadScriptWithTimeout('/js/furina-pet.js?v=mobile1', mountSprite, failSprite);
     function loadScriptWithTimeout(src, onSuccess, onFail) {
       var script = document.createElement('script');
       script.src = src;

@@ -152,6 +152,9 @@ minify:
 SitePet:
   enabled: true
   mobile: true # 移动端仅探头、眨眼和对话
+  sprite:
+    desktop: https://qiuniu.phlin.cn/blog/pets/furina/v1.webp
+    mobile: https://qiuniu.phlin.cn/blog/pets/furina/mobile-v1.webp
   # 页面加载结束后按毫秒延迟启动，避免占用首屏带宽。
   loading:
     delay: 350
