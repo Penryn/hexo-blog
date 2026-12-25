@@ -4,9 +4,8 @@
     ? window.__sitePetConfig
     : {};
   var loading = cfg.loading || {};
-  // Keep existing visitor preferences across the player migration.
-  var userToggleKey = 'live2d:enabled';
-  var statusStorageKey = 'live2d:status';
+  var userToggleKey = 'sitePet:enabled';
+  var statusStorageKey = 'sitePet:status';
   var scriptTimeoutMs = 12000;
   var startAfterLoadMs = Number.isFinite(loading.delay) && loading.delay >= 0 ? loading.delay : 350;
   var startOnInteraction = loading.onInteraction === true;
@@ -208,7 +207,6 @@
     if (enabled) window.__loadSitePet();
     else window.__unloadSitePet();
   };
-  // Preserve the existing theme API and the keys used by returning visitors.
   window.sitePetHooks = {
     setEnabled: function (enabled) {
       try { window.localStorage.setItem(statusStorageKey, enabled ? 'active' : 'sleep'); } catch (_) {}

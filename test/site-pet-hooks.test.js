@@ -150,3 +150,17 @@ test('reduced motion and data saver skip the player download', () => {
   assert.deepEqual(createLoaderHarness({ reducedMotion: true }).scripts, []);
   assert.deepEqual(createLoaderHarness({ saveData: true }).scripts, []);
 });
+
+test('SitePet stores display and sleep preferences under its own keys', async () => {
+  const h = createLoaderHarness();
+  await Promise.resolve();
+  const { localStorage, sitePetHooks } = h.window;
+  assert.equal(h.mounts[0].key, 'sitePet:status');
+  assert.equal(localStorage.getItem('sitePet:enabled'), '1');
+  sitePetHooks.toggle();
+  assert.equal(localStorage.getItem('sitePet:enabled'), '0');
+  assert.equal(localStorage.getItem('sitePet:status'), 'sleep');
+  sitePetHooks.toggle();
+  assert.equal(localStorage.getItem('sitePet:enabled'), '1');
+  assert.equal(localStorage.getItem('sitePet:status'), 'active');
+});
