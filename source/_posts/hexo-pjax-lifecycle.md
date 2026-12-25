@@ -1,6 +1,6 @@
 ---
 title: 给 Hexo 接入 PJAX 后，我重新理解了页面生命周期
-date: 2026-12-25 16:50:22
+date: 2026-12-24 22:50:22
 keywords:
   - "Hexo"
   - "Fluid"
