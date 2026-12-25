@@ -213,7 +213,8 @@ Fluid.plugins = {
       if (block.closest('.code-panel, .mermaid') || block.querySelector('code.mermaid')) return;
       const figure = block.matches('figure');
       if (!figure && block.closest('figure.highlight')) return;
-      const code = figure ? block.querySelector('td.code pre') : block.querySelector('code') || block;
+      const pre = figure ? block.querySelector('td.code pre') : block;
+      const code = pre?.querySelector('code') || pre;
       if (!code) return;
       // Hexo emits highlighted spans separated by BRs, with line numbers in a sibling cell.
       const breaks = code.querySelectorAll('br').length;
