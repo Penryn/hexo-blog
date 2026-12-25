@@ -39,6 +39,9 @@ window.mountFurina = function (atlas, statusKey, config) {
         bottom:max(96px,calc(env(safe-area-inset-bottom) + 72px));
         width:min(204px,calc(100vw - 70px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
         padding:8px 12px;font-size:12px;line-height:1.55;border-bottom-left-radius:4px;pointer-events:none}
+      :host(.switching) section{visibility:visible;pointer-events:none}
+      :host(.switching) nav{visibility:hidden}
+      :host(.switching) #wake{animation:none;pointer-events:none}
       :host(.mobile) section{display:none}
       :host(.mobile) #wake{width:44px;height:50px;top:auto;bottom:max(96px,calc(env(safe-area-inset-bottom) + 72px));
         left:env(safe-area-inset-left,0px);pointer-events:none;cursor:default}
@@ -61,7 +64,8 @@ window.mountFurina = function (atlas, statusKey, config) {
   try { sleeping = localStorage.getItem(statusKey) === 'sleep'; } catch {}
   let timer, quoteTimer, hideTimer, drag, direction, nextReaction = 0;
   let action = 0, frame = 0, lastMove = 0, lastCopy = -Infinity;
-  const visible = () => !host.hidden && !sleeping && !document.hidden && !media.matches && host.isConnected;
+  let switching = false, switchFrame;
+  const visible = () => !switching && !host.hidden && !sleeping && !document.hidden && !media.matches && host.isConnected;
   const active = () => !mobile.matches && visible();
   const lengths = [6,8,8,4,5,8,6,6,6];
   const delays = [160,85,85,170,125,165,230,145,210];
@@ -319,6 +323,7 @@ window.mountFurina = function (atlas, statusKey, config) {
   });
   listen(window, 'resize', () => {
     if (mobile.matches) return;
+    if (switching) { refresh(); return; }
     bubble.hidden = true;
     stopTravel();
     if (host.style.left) place(host.offsetLeft, host.offsetTop);
@@ -399,7 +404,17 @@ window.mountFurina = function (atlas, statusKey, config) {
     lastScroll = performance.now();
     bubble.hidden = true;
   });
+  function clearSwitch() {
+    cancelAnimationFrame(switchFrame);
+    switching = false;
+    host.classList.remove('switching');
+    canvas.style.transform = canvas.style.opacity = '';
+    const wake = find('#wake');
+    wake.style.transform = wake.style.opacity = '';
+  }
+
   function pause() {
+    clearSwitch();
     clearTimeout(mobileTimer);
     peek(false);
     clearTimeout(timer);
@@ -432,9 +447,56 @@ window.mountFurina = function (atlas, statusKey, config) {
     if (tips.enabled !== false) quoteTimer = setInterval(() => { if (bubble.hidden && !action) chat(); }, interval);
   }
   function sleep(value) {
+    if (switching || mobile.matches || value === sleeping) return;
     sleeping = value;
     try { localStorage.setItem(statusKey, value ? 'sleep' : 'active'); } catch {}
-    refresh();
+    if (document.hidden || media.matches) { refresh(); return; }
+
+    // Animate children only. The host stays at its original drag position.
+    pause();
+    switching = true;
+    host.classList.add('switching');
+    peek(true);
+    const wake = find('#wake');
+    const center = host.offsetLeft + host.offsetWidth / 2;
+    const side = center < innerWidth / 2 ? -1 : 1;
+    const distance = side < 0 ? center : innerWidth - center;
+    const runMs = Math.min(740, 260 + distance * 0.55);
+    const duration = runMs + 170;
+    const row = (value ? side : -side) < 0 ? 2 : 1;
+    const clamp = n => Math.max(0, Math.min(1, n));
+    const smooth = n => n * n * (3 - 2 * n);
+    const start = performance.now();
+    let previous = -1;
+    function update(now) {
+      const elapsed = Math.max(0, now - start);
+      // Reverse the same path on wake. Overlap the two poses only near the edge.
+      const t = value ? elapsed : duration - elapsed;
+      const progress = smooth(clamp(t / runMs));
+      const tuck = smooth(clamp((t - runMs + 145) / 145));
+      const reveal = smooth(clamp((t - runMs + 125) / 190));
+      const slide = smooth(clamp((t - runMs + 125) / 295));
+      const x = side * ((distance - 22) * progress + 42 * tuck);
+      canvas.style.transform = 'translate3d(' + x + 'px,0,0) scale(' + (1 - 0.42 * tuck) + ')';
+      canvas.style.opacity = String(1 - tuck);
+      wake.style.transform = 'translateX(' + side * (1 - slide) * 75 + '%)';
+      wake.style.opacity = String(reveal);
+      const step = Math.floor(Math.max(0, elapsed - (value ? 0 : 170)) / 78) % 8;
+      if (step !== previous) { draw(row, step); previous = step; }
+      if (elapsed < duration) {
+        switchFrame = requestAnimationFrame(update);
+        return;
+      }
+      if (value) {
+        // Keep the portrait visible without replaying its initial slide-in.
+        wake.style.animation = 'none';
+        clearSwitch();
+      } else {
+        refresh();
+        speak('wake');
+      }
+    }
+    update(start);
   }
   find('#roam').hidden = behavior.roam === false;
   find('#quote').hidden = tips.enabled === false;
@@ -443,7 +505,6 @@ window.mountFurina = function (atlas, statusKey, config) {
   find('#wake').onclick = () => {
     if (mobile.matches) return;
     sleep(false);
-    speak('wake');
   };
   listen(document, 'visibilitychange', refresh);
   listen(media, 'change', refresh);

@@ -47,12 +47,13 @@ function mount(config = {}, small = false) {
 }
 
 test('mobile stays on the left edge with no controls or page gesture handlers',()=>{
-  const {host,classes,find,frames,portraits,context,timers,mobile}=mount({},true);
+  const {host,classes,find,frames,portraits,context,timers,mobile,step}=mount({},true);
   assert.ok(classes.has('mobile') && classes.has('left-edge') && classes.has('peeking'));
   assert.equal(find('#wake').disabled,true);
   assert.equal(find('canvas').touchstart,undefined);
   context.window.scroll();
   find('#wake').onclick();
+  step(1000);
   context.document.copy();
   context.window.resize();
   assert.deepEqual(frames,[]);
@@ -76,7 +77,7 @@ test('disabled controls do not schedule their timers',()=>{
 });
 
 test('manual dialogue respects custom intervals',()=>{
-  const {find,timers}=mount({dialogue:{interval:31000}});
+  const {find,timers,step}=mount({dialogue:{interval:31000}});
   assert.ok(timers.has(31000));
   const seen = new Set();
   for (let i=0;i<10;i++) {
@@ -85,7 +86,9 @@ test('manual dialogue respects custom intervals',()=>{
   }
   assert.equal(seen.size,10);
   find('#sleep').onclick();
+  step(1000);
   find('#wake').onclick();
+  step(1000);
   assert.match(find('aside').textContent,/第二幕|幕布/);
 });
 
@@ -158,27 +161,31 @@ test('mouse release survives hover and can be caught mid-flight',()=>{
 });
 
 test('sleep peeks from the nearest edge and wake restores the character',()=>{
-  const {host,classes,find,storage}=mount();
+  const {host,classes,find,storage,step}=mount();
   host.style.left='4px';
   find('#sleep').onclick();
+  step(1000);
   assert.ok(classes.has('peeking') && classes.has('left-edge'));
   assert.equal(find('#wake').hidden,false);
   assert.equal(storage.get('status'),'sleep');
   find('#wake').onclick();
+  step(1000);
   assert.equal(find('#wake').hidden,true);
   assert.equal(host.style.left,'4px');
   assert.equal(storage.get('status'),'active');
 });
 
 test('edge portrait uses the matching side and cancels blinking on wake',()=>{
-  const {portraits,find,timers}=mount();
+  const {portraits,find,timers,step}=mount();
   find('#sleep').onclick();
+  step(1000);
   const delay = [...timers.keys()].find(ms=>ms>=2300 && ms<4100);
   timers.get(delay)();
   assert.deepEqual(portraits,[6,7]);
   timers.get(150)();
   assert.equal(portraits.at(-1),6);
   find('#wake').onclick();
+  step(1000);
   assert.ok(find('#wake').hidden);
 });
 
@@ -206,4 +213,38 @@ test('mobile chat waits for scrolling to stop, hides and never plays full-body a
   context.document.visibilitychange();
   assert.equal(next(),undefined);
   assert.equal(mount({dialogue:{enabled:false}},true).timers.size,1);
+});
+
+test('desktop sleep and wake traverse the same edge without moving the anchor',()=>{
+  const {host,find,step,classes,frames}=mount();
+  const canvas=find('canvas');
+  host.style.left='60px';
+  find('#sleep').onclick();
+  step(140);
+  assert.ok(classes.has('switching'));
+  assert.match(canvas.style.transform,/translate3d\(-/);
+  assert.equal(frames.at(-1),2);
+  step(600);
+  assert.ok(!classes.has('switching') && classes.has('peeking'));
+  find('#wake').onclick();
+  step(260);
+  assert.equal(frames.at(-1),1);
+  assert.ok(find('aside').hidden);
+  step(600);
+  assert.equal(host.style.left,'60px');
+  assert.equal(canvas.style.transform,'');
+  assert.equal(find('aside').hidden,false);
+});
+
+test("resizing mid-switch settles the requested state and cancels stale frames",()=>{
+  const {context,find,step,classes}=mount();
+  for (const sleeping of [true,false]) {
+    find(sleeping ? "#sleep" : "#wake").onclick();
+    step(80);
+    context.window.resize();
+    step(1000);
+    assert.equal(classes.has("switching"),false);
+    assert.equal(classes.has("peeking"),sleeping);
+    assert.equal(find("canvas").style.transform,"");
+  }
 });
