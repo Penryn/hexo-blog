@@ -5,9 +5,16 @@ page.subtitle = page.subtitle || page.title || __(`${ layout }.subtitle`)
 page.banner_img = page.banner_img || theme.page.banner_img
 page.banner_img_height = page.banner_img_height || theme.page.banner_img_height
 page.banner_mask_alpha = page.banner_mask_alpha || theme.page.banner_mask_alpha
+var wall = theme.danmaku
+page.showDanmaku = wall && (wall.enabled === true || wall.enable === true) && theme.waline.serverURL &&
+  (page.path || '').replace(/index\.html$/, '') === (wall.page || '/comments/').replace(/^\//, '')
+if (page.showDanmaku) import_css('/css/', 'danmaku.css')
 %>
 
 <article class="page-content">
+  <% if (page.showDanmaku) { %>
+    <%- partial('_partials/danmaku') %>
+  <% } %>
   <%- page.content %>
 
   <%- inject_point('pageComments') %>

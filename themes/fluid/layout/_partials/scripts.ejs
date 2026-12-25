@@ -32,23 +32,16 @@
   <script defer src="<%= url_for('/js/reading-progress.js') %>"></script>
 <% } %>
 
-<% 
-  var danmakuEnabled = theme.danmaku && (theme.danmaku.enabled === true || theme.danmaku.enable === true);
-  var danmakuPage = (theme.danmaku && theme.danmaku.page ? theme.danmaku.page : '/comments/').replace(/^\//, '');
-  var currentPath = (page.path || '').replace(/index\.html$/, '');
-  var shouldLoadDanmaku = danmakuEnabled && currentPath === danmakuPage;
-%>
-<% if (shouldLoadDanmaku) { %>
-  <!-- 注入 danmakuConfig 配置到页面中（仅弹幕页加载） -->
+<% if (page.showDanmaku) { %>
+  <div id="danmu" aria-hidden="true"></div>
   <script>
-    // 使用 window 挂载，确保其他脚本可访问
-    window.danmakuConfig = {
-      page: '<%= theme.danmaku.page %>' || '/comments/',
-      line: Number('<%- theme.danmaku.line %>') || 10,
-      speed: Number('<%- theme.danmaku.speed %>') || 20,
-      hover: '<%= theme.danmaku.hover ? "true" : "false" %>' === 'true',
-      loop: '<%= theme.danmaku.loop ? "true" : "false" %>' === 'true'
-    };
+    window.danmakuConfig = <%- JSON.stringify({
+      page: theme.danmaku.page || '/comments/',
+      serverURL: theme.waline.serverURL,
+      line: theme.danmaku.line,
+      speed: theme.danmaku.speed,
+      loop: theme.danmaku.loop !== false
+    }) %>;
   </script>
   <%- js_ex(theme.static_prefix.internal_js, 'comment.js', 'defer') %>
   <%- js_ex(theme.static_prefix.internal_js, 'comments.js', 'defer') %>
