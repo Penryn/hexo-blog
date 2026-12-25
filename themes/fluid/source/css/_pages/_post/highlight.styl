@@ -1,15 +1,19 @@
 .markdown-body
   .highlight pre, pre
-    padding 1.45rem 1rem
+    padding .85rem 1rem
+    line-height 1.7
+    letter-spacing normal
+    font-family ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace
+
+  pre code
+    font-family inherit
 
   pre code.hljs
     padding 0
+    overflow visible
+    background transparent
 
   pre[class*="language-"]
-    padding-top 1.45rem
-    padding-bottom 1.45rem
-    padding-right 1rem
-    line-height 1.5
     margin-bottom 1rem
 
   .code-wrapper
@@ -17,9 +21,18 @@
     border-radius 4px
     margin-bottom 1rem
 
-  .hljs, .highlight pre, .code-wrapper pre, figure.highlight td.gutter
+  .highlight pre, .code-wrapper pre, .code-panel > pre, figure.highlight td.gutter
     transition color .2s ease-in-out, background-color .2s ease-in-out
     background-color var(--highlight-bg-color)
+
+  .highlight .hljs-comment, .highlight .hljs-quote
+    color var(--sec-text-color)
+    font-style normal
+
+  :not(pre) > code:not(.hljs)
+    border-radius .3em
+    padding .14em .36em
+    letter-spacing normal
 
 pre[class*=language-].line-numbers
   position initial
@@ -29,16 +42,17 @@ figure
 
 figure.highlight
   position relative
+  background var(--highlight-bg-color)
 
   table
     border 0
     margin 0
     width auto
-    border-radius 4px
 
   td
     border 0
     padding 0
+    vertical-align top
 
   tr
     border 0
@@ -48,20 +62,27 @@ figure.highlight
 
   td.gutter
     display table-cell
-    position -webkit-sticky
     position sticky
     left 0
     z-index 1
+    user-select none
 
     pre
+      min-width 2.65rem
       text-align right
-      padding 0 .75rem
-      border-radius initial
-      border-right 1px solid #999
-
-      span.line
-        color #999
+      padding-inline .8rem
+      border-radius 0
+      border-right 1px solid var(--line-color)
+      color var(--sec-text-color)
+      font-variant-numeric tabular-nums
 
   td.code > pre
-    border-top-left-radius 0
-    border-bottom-left-radius 0
+    border-radius 0
+
+@media (max-width: 480px)
+  .markdown-body .highlight pre
+    padding .7rem
+
+  figure.highlight td.gutter pre
+    min-width 2rem
+    padding-inline .55rem

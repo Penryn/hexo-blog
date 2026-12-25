@@ -160,10 +160,29 @@ Fluid.plugins = {
   },
 
   codeWidget() {
-    function button(bar, label, action) {
+    const paths = {
+      code: 'M7 6 1 12l6 6M17 6l6 6-6 6M14 4l-4 16',
+      fold: 'm6 9 6 6 6-6',
+      copy: 'M8 5V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1M4 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z',
+      check: 'm4 12 5 5L20 6',
+      expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+      shrink: 'M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6'
+    };
+    function icon(name) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', paths[name]);
+      svg.append(path);
+      return svg;
+    }
+
+    function button(bar, name, label, action) {
       const control = document.createElement('button');
       control.type = 'button';
-      control.textContent = label;
+      control.append(icon(name), document.createTextNode(label));
       control.addEventListener('click', action);
       bar.append(control);
       return control;
@@ -198,7 +217,8 @@ Fluid.plugins = {
       if (!code) return;
       // Hexo emits highlighted spans separated by BRs, with line numbers in a sibling cell.
       const breaks = code.querySelectorAll('br').length;
-      const count = breaks ? breaks + 1 : code.textContent.trimEnd().split('\n').length;
+      const count = breaks ? breaks + (code.lastChild?.nodeName === 'BR' ? 0 : 1)
+        : code.textContent.trimEnd().split('\n').length;
       function readCode() {
         if (!breaks) return code.textContent;
         const copy = code.cloneNode(true);
@@ -213,7 +233,12 @@ Fluid.plugins = {
       const bar = document.createElement('div');
       bar.className = 'code-widget';
       const label = document.createElement('span');
-      label.textContent = CONFIG.code_language.enable ? lang.replace(/^language-/, '').toUpperCase() : '';
+      const language = lang.replace(/^language-/, '').toLowerCase();
+      const names = { js: 'JavaScript', ts: 'TypeScript', py: 'Python', sh: 'Shell', go: 'Go', java: 'Java' };
+      if (CONFIG.code_language.enable) {
+        label.textContent = Object.hasOwn(names, language) ? names[language] : language.toUpperCase();
+        bar.append(icon('code'));
+      }
       bar.append(label);
       block.before(panel);
       panel.append(bar, block);
@@ -221,33 +246,39 @@ Fluid.plugins = {
       function addCopy(toolbar) {
         if (!CONFIG.copy_btn) return;
         let reset;
-        const control = button(toolbar, '复制', async () => {
-          control.textContent = await copy(readCode(), control) ? '已复制' : '复制失败';
+        const control = button(toolbar, 'copy', '复制', async () => {
+          const copied = await copy(readCode(), control);
+          control.classList.toggle('is-copied', copied);
+          control.replaceChildren(icon(copied ? 'check' : 'copy'), copied ? '已复制' : '复制失败');
           clearTimeout(reset);
-          reset = setTimeout(() => { control.textContent = '复制'; }, 1800);
+          reset = setTimeout(() => {
+            control.classList.remove('is-copied');
+            control.replaceChildren(icon('copy'), '复制');
+          }, 1800);
         });
         control.setAttribute('aria-live', 'polite');
       }
 
       if (count > 24) {
-        const fold = button(bar, '', () => setFolded(!panel.classList.contains('is-folded')));
+        const fold = button(bar, 'fold', '', () => setFolded(!panel.classList.contains('is-folded')));
         function setFolded(value) {
           panel.classList.toggle('is-folded', value);
           fold.setAttribute('aria-expanded', String(!value));
-          fold.textContent = value ? '展开 ' + count + ' 行' : '收起';
+          fold.lastChild.textContent = value ? '展开 ' + count + ' 行' : '收起';
         }
         setFolded(!block.contains(document.querySelector(':target')));
       }
       addCopy(bar);
       if (!window.HTMLDialogElement) return;
-      button(bar, '全屏', () => {
+      button(bar, 'expand', '全屏', () => {
         const dialog = document.createElement('dialog');
         dialog.className = 'code-view markdown-body';
         dialog.setAttribute('aria-label', lang + ' 代码');
         const toolbar = bar.cloneNode(false);
+        if (CONFIG.code_language.enable) toolbar.append(icon('code'));
         toolbar.append(label.cloneNode(true));
         addCopy(toolbar);
-        button(toolbar, '退出全屏', () => dialog.close());
+        button(toolbar, 'shrink', '退出全屏', () => dialog.close());
         const content = block.cloneNode(true);
         content.removeAttribute('id');
         content.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
