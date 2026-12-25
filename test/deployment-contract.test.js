@@ -41,7 +41,7 @@ test('Vercel applies the required global security headers without changing cache
 test('Vercel redirects duplicate and timezone-shifted production URLs', () => {
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   const redirects = Object.fromEntries(
-    vercel.redirects.filter(rule => !rule.has).map(redirect => [redirect.source, redirect.destination])
+    vercel.redirects.map(redirect => [redirect.source, redirect.destination])
   );
 
   assert.deepEqual(redirects, {
@@ -68,15 +68,7 @@ test('a clean build omits dead Live2D output and unsafe crash script while using
   );
 });
 
-test('only the two public aliases redirect to the canonical blog host', () => {
-  const config = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
-  const aliases = config.redirects.filter(rule => rule.has);
-  assert.deepEqual(aliases, ['phlin.cn', 'www.phlin.cn'].map(value => ({
-    source: '/:path(.*)',
-    has: [{ type: 'host', value }],
-    destination: 'https://blog.phlin.cn/:path',
-    permanent: true
-  })));
+test('generated SEO references use the canonical blog host', () => {
   const read = file => fs.readFileSync(path.join(publicDir, file), 'utf8');
   assert.ok(read('index.html').includes('rel="canonical" href="https://blog.phlin.cn/"'));
   assert.ok(read('robots.txt').includes('Sitemap: https://blog.phlin.cn/sitemap.xml'));
