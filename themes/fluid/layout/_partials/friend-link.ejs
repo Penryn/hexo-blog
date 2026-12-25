@@ -1,0 +1,67 @@
+<%
+const site = {
+  title: config.title,
+  intro: config.description,
+  link: config.url,
+  avatar: theme.about.avatar
+}
+%>
+<section class="friend-link-apply" aria-labelledby="friend-link-apply-title">
+  <img class="fl-stamp" src="<%= url_for('/img/friend-postmark.svg') %>" alt="" width="152" height="100">
+  <h2 id="friend-link-apply-title">交换友链 <span aria-hidden="true">LINK EXCHANGE</span></h2>
+  <p class="fl-lead">先把本站加到你的友链里，再来提交申请吧。我会去你的小站逛逛，审核通过后就加上友链。</p>
+
+  <div class="fl-row">
+    <div class="fl-profile">
+      <a class="fl-avatar" href="<%= site.avatar %>" target="_blank" rel="noopener" aria-label="查看头像原图">
+        <img src="<%= site.avatar %>" alt="<%= site.title %> 头像" width="70" height="70" loading="lazy"
+             onerror="this.onerror=null;this.src='/img/apple-touch-icon.png'">
+      </a>
+      <div>
+        <h3><%= site.title %></h3>
+        <p><%= site.intro %></p>
+        <div class="fl-links">
+          <a href="<%= site.link %>" target="_blank" rel="noopener"><%= site.link.replace(/^https?:\/\//, '').replace(/\/$/, '') %>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
+          </a>
+          <button type="button" data-copy="avatar" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#fl-copy-icon"/></svg>
+            复制头像地址
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fl-actions">
+      <div class="fl-copy" data-site="<%= JSON.stringify(site) %>" hidden>
+        <button type="button" data-copy="text">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <g id="fl-copy-icon">
+              <rect x="8" y="8" width="13" height="13" rx="2"/>
+              <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/>
+            </g>
+          </svg>
+          复制本站信息
+        </button>
+        <button type="button" aria-controls="fl-formats" aria-expanded="false" aria-label="选择复制格式" title="选择复制格式">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="fl-formats" hidden>
+          <button type="button" data-copy="text">复制纯文本</button>
+          <button type="button" data-copy="yaml">复制 YAML</button>
+          <button type="button" data-copy="json">复制 JSON</button>
+        </div>
+      </div>
+      <a class="fl-apply" href="<%= theme.links.custom.apply_url %>" target="_blank" rel="noopener">
+        去 GitHub 申请
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+      </a>
+    </div>
+  </div>
+  <div role="status"></div>
+  <dialog aria-labelledby="fl-manual">
+    <label id="fl-manual" for="fl-value">请手动复制以下内容</label>
+    <textarea id="fl-value" rows="7" readonly></textarea>
+    <form method="dialog"><button type="submit">关闭</button></form>
+  </dialog>
+</section>

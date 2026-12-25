@@ -8,9 +8,10 @@ const root = path.join(__dirname, '..');
 const linksTemplatePath = path.join(root, 'themes', 'fluid', 'layout', 'links.ejs');
 const rendererEntry = require.resolve('hexo-renderer-ejs');
 const renderEjs = require(path.join(path.dirname(rendererEntry), 'lib', 'renderer'));
-const cheerio = require(require.resolve('cheerio', {
-  paths: [path.dirname(require.resolve('hexo'))]
-}));
+const { JSDOM } = require(require.resolve('jsdom', { paths: [require.resolve('hexo-renderer-marked')] }));
+const yaml = require(require.resolve('js-yaml', { paths: [require.resolve('hexo')] }));
+const read = name => fs.readFileSync(path.join(root, 'public', name), 'utf8');
+const applyUrl = 'https://github.com/Penryn/hexo-blog/issues/new?template=friend-link.yml';
 
 test('Fluid escapes applicant-controlled friend-link names and descriptions', () => {
   const html = renderEjs({
@@ -50,63 +51,83 @@ test('Hexo loads canonical friend links and the GitHub application entry', async
 
     assert.equal(hexo.theme.config.links.items.length, 13);
     assert.equal(hexo.theme.config.links.custom.enable, true);
-    assert.match(
-      hexo.theme.config.links.custom.content,
-      /github\.com\/Penryn\/hexo-blog\/issues\/new\?template=friend-link\.yml/
-    );
-    assert.match(hexo.theme.config.links.custom.content, /申请友链/);
+    assert.equal(hexo.theme.config.links.custom.apply_url, applyUrl);
   } finally {
     await hexo.exit();
   }
 });
 
-test('renders the friend-link application as one accessible, focused card', async () => {
-  const hexo = new Hexo(root, { silent: true });
-  try {
-    await hexo.init();
-    await hexo.load();
-    const html = renderEjs({
-      path: linksTemplatePath,
-      text: fs.readFileSync(linksTemplatePath, 'utf8')
-    }, {
-      __: key => key,
-      inject_point: () => '',
-      page: {},
-      theme: hexo.theme.config,
-      url_for: value => value
-    });
-    const $ = cheerio.load(html);
-    const card = $('section.friend-link-apply');
-    const callToAction = card.find('a.friend-link-apply__cta');
+test('only the links page ships the postcard and its versioned assets', t => {
+  const html = read('links/index.html');
+  assert.match(html, /\/css\/friend-link\.css\?v=[a-f0-9]{12}/);
+  assert.match(html, /\/js\/friend-link\.js\?v=[a-f0-9]{12}/);
+  assert.doesNotMatch(read('index.html'), /friend-link\.(css|js)/);
+  const { window } = new JSDOM(html);
+  t.after(() => window.close());
+  const { document } = window;
+  const cards = document.querySelectorAll('section.friend-link-apply');
+  assert.equal(cards.length, 1);
+  const card = cards[0];
+  assert.match(document.getElementById(card.getAttribute('aria-labelledby')).textContent, /交换友链/);
+  assert.match(card.querySelector('.fl-lead').textContent, /先把本站加到你的友链里/);
+  assert.equal(card.querySelector('.fl-avatar img').src, 'https://qiuniu.phlin.cn/bucket/icon.png');
+  assert.equal(card.querySelector('.fl-avatar').href, card.querySelector('.fl-avatar img').src);
+  assert.equal(card.querySelector('.fl-links a').getAttribute('href'), 'https://blog.phlin.cn');
+  assert.equal(card.querySelector('.fl-apply').href, applyUrl);
+  assert.match(card.querySelector('.fl-apply').textContent, /去 GitHub 申请/);
+  assert.equal(card.querySelector('.fl-copy').hidden, true);
+});
 
-    assert.equal(card.length, 1);
-    assert.equal(card.attr('aria-labelledby'), 'friend-link-apply-title');
-    assert.equal(card.find('#friend-link-apply-title').text().trim(), '交换友链');
-    assert.match(card.find('.friend-link-apply__lead').text(), /先在你的站点添加本站/);
-    assert.equal(card.find('.friend-link-apply__details dt').length, 4);
-    assert.equal(card.find('.friend-link-apply__action-icon').length, 0);
-    assert.equal(card.find('.friend-link-apply__action > p').length, 0);
-    const callToActionIcon = callToAction.find('svg.friend-link-apply__cta-icon');
-    assert.equal(callToActionIcon.length, 1);
-    assert.equal(callToActionIcon.attr('aria-hidden'), 'true');
-    assert.equal(callToActionIcon.find('path').length, 2);
-    assert.equal(
-      card.find('.friend-link-apply__site-link').attr('href'),
-      'https://blog.phlin.cn'
-    );
-    const avatar = card.find('img.friend-link-apply__avatar');
-    assert.equal(avatar.attr('src'), 'https://qiuniu.phlin.cn/bucket/icon.png');
-    assert.equal(avatar.attr('alt'), "phlin's blog 头像");
-    assert.equal(
-      avatar.closest('a').attr('href'),
-      'https://qiuniu.phlin.cn/bucket/icon.png'
-    );
-    assert.equal(
-      callToAction.attr('href'),
-      'https://github.com/Penryn/hexo-blog/issues/new?template=friend-link.yml'
-    );
-    assert.equal(callToAction.text().replace(/\s+/g, ' ').trim(), '提交友链申请');
-  } finally {
-    await hexo.exit();
-  }
+test('postcard copies the displayed site, supports Escape and falls back to selected text', async t => {
+  const { window } = new JSDOM(read('links/index.html'), { runScripts: 'outside-only' });
+  t.after(() => window.close());
+  const { document } = window;
+  const card = document.querySelector('.friend-link-apply');
+  const find = selector => card.querySelector(selector);
+  const site = {
+    title: find('h3').textContent,
+    intro: find('.fl-profile p').textContent,
+    link: find('.fl-links a').getAttribute('href'),
+    avatar: find('.fl-avatar').href
+  };
+  let copied;
+  window.navigator.clipboard = { writeText: async text => { copied = text; } };
+  window.eval(read('js/friend-link.js'));
+  assert.equal(find('.fl-copy').hidden, false);
+  const toggle = find('[aria-controls]');
+  const formats = find('#fl-formats');
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(formats.hidden, false);
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(formats.hidden, true);
+  assert.equal(document.activeElement, toggle);
+
+  find('[data-copy="text"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(copied, ['名称：' + site.title, '简介：' + site.intro,
+    '地址：' + site.link, '头像：' + site.avatar].join('\n'));
+  assert.equal(find('[role="status"]').textContent, '已复制本站信息');
+  find('[data-copy="avatar"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(copied, site.avatar);
+  toggle.click();
+  find('[data-copy="yaml"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(yaml.load(copied), [site]);
+  assert.equal(formats.hidden, true);
+  toggle.click();
+  find('[data-copy="json"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(JSON.parse(copied), site);
+
+  window.navigator.clipboard.writeText = async () => { throw new Error('denied'); };
+  const dialog = find('dialog');
+  dialog.showModal = () => { dialog.open = true; };
+  find('[data-copy="avatar"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(dialog.open, true);
+  assert.equal(find('textarea').value, site.avatar);
+  assert.equal(find('textarea').selectionEnd, site.avatar.length);
+  assert.equal(find('[role="status"]').textContent, '');
 });

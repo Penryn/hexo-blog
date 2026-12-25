@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" color="#5183a2" viewBox="0 0 164 108">
+<defs>
+<clipPath id="scene"><rect x="90" y="12" width="61" height="75" rx="1"/></clipPath>
+</defs>
+<g transform="rotate(4 121 50)">
+<rect x="85" y="7" width="71" height="85" fill="#fff" stroke="#95bad0" stroke-width="3" stroke-dasharray="3.9 3.9"/>
+<g clip-path="url(#scene)">
+<path fill="#a4d5f1" d="M90 12h61v75H90z"/><circle cx="130" cy="32" r="10" fill="#fff4cc"/>
+<path d="M90 35h23q0-4-5-4-5-10-12-1-6-2-6 5M142 42h19v-8q-9-3-10 4-7-2-9 4" fill="white" opacity=".9"/>
+<path d="m90 54 13-12 7 6 8-10 15 17 18-10v37H90" fill="#6399bc"/>
+<path d="m110 48 8-10 9 10-7-3-2 3-3-3" fill="#f1faff"/>
+<path d="M90 57q12-6 29-1t32-3v36H90" fill="#e6f6ff"/>
+<path d="M90 61h61v26H90" fill="#81bfdc"/>
+<path d="m90 52 12 4 10 8 17 7-39 9M151 57l-8 3-5 4-16 4 29 3" fill="#39668b"/>
+<path d="M90 69q30 4 43 0l18-5v25H90" fill="#254969"/>
+<text x="121" y="82" fill="white" font-family="Georgia,serif" font-size="8" letter-spacing="1.6" text-anchor="middle">PHLIN</text>
+</g></g>
+<g stroke="currentColor" fill="none" stroke-width="1.55" opacity=".9" transform="rotate(-19 77 61)">
+<path d="M4 46q13-4 25 1t22 1M3 54q13-4 25 1t20 1M2 62q13-4 25 1t21 1M1 70q13-4 25 1t25 1"/>
+<circle cx="80" cy="59" r="32"/><circle cx="80" cy="59" r="27" stroke-dasharray="1.6 2.5"/>
+<path d="m64 55 33-8-17 26-3-12zM77 61l20-14" stroke-width="2.1" stroke-linejoin="round"/>
+<path d="M77 39h5m-5 40h5"/>
+</g></svg>

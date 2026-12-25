@@ -1,0 +1,271 @@
+.friend-link-apply {
+  --fl-blue: #126b9d;
+  --fl-muted: #54697d;
+  --fl-line: #ccdfe9;
+  --fl-sky: #f4faff;
+  --fl-ink: #263d54;
+  container-type: inline-size;
+  position: relative;
+  margin: 3rem auto .5rem;
+  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 3vw, 2.4rem);
+  padding-left: clamp(1.4rem, 4vw, 2.75rem);
+  background: linear-gradient(116deg, var(--board-bg-color) 55%, var(--fl-sky));
+  color: var(--fl-ink);
+  border: 1px solid var(--fl-line);
+  border-radius: 1.1rem;
+  box-shadow: 0 10px 35px #28486013;
+}
+
+[data-user-color-scheme="dark"] .friend-link-apply {
+  --fl-blue: #87cffb;
+  --fl-muted: #b0c4d7;
+  --fl-line: #435970;
+  --fl-sky: #253342;
+  --fl-ink: #e0ecf8;
+}
+
+.friend-link-apply::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: .5rem;
+  border-radius: 1rem 0 0 1rem;
+  background: repeating-linear-gradient(-45deg, #5896c8 0 10px, transparent 10px 17px,
+    #e58e76 17px 27px, transparent 27px 34px);
+  opacity: .82;
+}
+
+.friend-link-apply [hidden] { display: none; }
+.friend-link-apply p { margin: 0; color: var(--fl-muted); }
+.friend-link-apply h2, .friend-link-apply h3 {
+  margin: 0;
+  color: inherit;
+  font-weight: 700;
+}
+
+.friend-link-apply h2 {
+  font-size: 1.625rem;
+  line-height: 1.5;
+  letter-spacing: .1rem;
+}
+
+.friend-link-apply h2 span {
+  margin-left: .4rem;
+  vertical-align: middle;
+  color: var(--fl-blue);
+  font-size: .69rem;
+  letter-spacing: .15rem;
+}
+
+.fl-stamp {
+  position: absolute;
+  top: 1rem;
+  right: 1.6rem;
+  width: 9.5rem;
+  height: auto;
+  transform: rotate(6deg);
+  pointer-events: none;
+}
+
+.friend-link-apply .fl-lead {
+  margin: .55rem 9rem 0 0;
+  font-size: .91rem;
+  line-height: 1.85;
+  text-wrap: pretty;
+}
+
+.fl-row, .fl-profile, .fl-links, .fl-actions, .fl-copy,
+.friend-link-apply a, .friend-link-apply button {
+  display: flex;
+  align-items: center;
+}
+
+.fl-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.4rem;
+  border-top: 1px dashed var(--fl-line);
+  margin-top: 1.75rem;
+  padding-top: 1.625rem;
+}
+
+.fl-profile {
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fl-profile h3 { font-size: 1.18rem; line-height: 1.3; }
+.fl-profile p { font-size: .875rem; margin: .25rem 0; }
+.fl-avatar img {
+  width: 4.375rem;
+  height: 4.375rem;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 3px var(--board-bg-color), 0 0 0 4px var(--fl-line);
+}
+
+.friend-link-apply button {
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+
+.friend-link-apply a, .friend-link-apply button {
+  justify-content: center;
+  color: var(--fl-blue);
+  gap: .4em;
+}
+
+.friend-link-apply :focus-visible {
+  outline: 2px solid var(--fl-blue);
+  outline-offset: 3px;
+}
+
+.friend-link-apply svg {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.fl-links {
+  flex-wrap: wrap;
+  gap: .25rem .8rem;
+  font-size: .8125rem;
+}
+
+.fl-links svg { width: 1em; height: 1em; }
+.fl-links button {
+  padding-left: .8rem;
+  border-left: 1px solid var(--fl-line);
+}
+.fl-links :is(button, a):hover { text-decoration: underline; }
+
+.fl-actions {
+  gap: .875rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.fl-copy {
+  position: relative;
+  border: 1px solid var(--fl-line);
+  border-radius: .625rem;
+  background: var(--board-bg-color);
+}
+
+.fl-copy button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: .55rem;
+}
+
+.fl-copy button:hover { background: var(--fl-sky); }
+.fl-copy button[aria-controls] {
+  padding: 0 .75rem;
+  position: relative;
+}
+.fl-copy button[aria-controls]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 1.125rem;
+  border-left: 1px solid var(--fl-line);
+}
+
+#fl-formats {
+  position: absolute;
+  bottom: calc(100% + .5rem);
+  left: 0;
+  z-index: 2;
+  min-width: 100%;
+  padding: .3rem;
+  border-radius: .75rem;
+  background: var(--board-bg-color);
+  border: 1px solid var(--fl-line);
+  box-shadow: 0 6px 28px #132f4830;
+}
+
+#fl-formats button {
+  width: 100%;
+  color: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.friend-link-apply .fl-apply, .friend-link-apply dialog button {
+  min-height: 2.875rem;
+  padding: 0 1rem;
+  border-radius: .625rem;
+  background: #126ea4;
+  color: white;
+  text-decoration: none;
+}
+
+.fl-apply:hover { filter: brightness(1.1); }
+
+.friend-link-apply [role="status"]:not(:empty) {
+  position: absolute;
+  bottom: .4rem;
+  right: 2rem;
+  font-size: .8rem;
+  color: var(--fl-blue);
+}
+
+.friend-link-apply dialog {
+  width: min(92%, 31rem);
+  padding: 1.25rem;
+  border: 1px solid var(--fl-line);
+  border-radius: 1rem;
+  background: var(--board-bg-color);
+  color: inherit;
+}
+
+.friend-link-apply dialog::backdrop { background: #0e213855; }
+.friend-link-apply textarea {
+  display: block;
+  width: 100%;
+  margin: .75rem 0;
+  padding: .75rem;
+  border: none;
+  border-radius: .5rem;
+  background: var(--fl-sky);
+  color: inherit;
+  font: .875rem/1.7 monospace;
+}
+
+@container (max-width: 43rem) {
+  .fl-actions { width: 100%; }
+  .fl-actions > *, .fl-copy > [data-copy] { flex: 1; }
+  .fl-row { padding-bottom: .6rem; }
+}
+
+@container (max-width: 32rem) {
+  .fl-stamp { width: 6.5rem; top: .6rem; right: .75rem; }
+  .friend-link-apply h2 { font-size: 1.42rem; }
+  .friend-link-apply h2 span { display: block; margin: 0; font-size: .61rem; }
+  .friend-link-apply .fl-lead { margin: 1.25rem 0 0; font-size: .875rem; }
+  .fl-row { margin-top: 1.2rem; padding-top: 1.25rem; }
+  .fl-profile { gap: .75rem; }
+  .fl-profile h3 { font-size: 1.06rem; }
+  .fl-profile p { font-size: .8125rem; }
+  .fl-avatar img { width: 3.125rem; height: 3.125rem; }
+  .fl-links { font-size: .75rem; column-gap: .45rem; }
+  .fl-links button { padding-left: .45rem; }
+  .fl-actions { flex-direction: column; align-items: stretch; gap: .625rem; }
+  .fl-copy button[aria-controls] { padding: 0 1rem; }
+}
+
+@container (max-width: 17rem) {
+  .fl-stamp { width: 5rem; }
+  .fl-links { flex-direction: column; align-items: flex-start; }
+  .fl-links button { padding: 0; border: none; }
+  .fl-copy button { padding: 0 .25rem; }
+}

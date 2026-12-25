@@ -30,10 +30,15 @@ page.comment = theme.links.comments.type
   <% } %>
 </div>
 
-<% if(theme.links.custom && theme.links.custom.enable && theme.links.custom.content) { %>
+<% const custom = theme.links.custom %>
+<% if (custom && custom.enable && custom.apply_url) { %>
+  <% import_css('/css/', 'friend-link.css') %>
+  <% import_js('/js/', 'friend-link.js', 'defer') %>
+  <%- partial('_partials/friend-link') %>
+<% } else if (custom && custom.enable && custom.content) { %>
   <!-- Custom -->
   <div class="custom mx-auto">
-    <%- theme.links.custom.content %>
+    <%- custom.content %>
   </div>
 <% } %>
 
