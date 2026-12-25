@@ -18,7 +18,7 @@ Fluid.plugins = {
     if (!subtitle) { return; }
     subtitle.innerText = '';
 
-    new window.Typed('#subtitle', {
+    Fluid.typed = new window.Typed('#subtitle', {
       strings   : [text],
       cursorChar: CONFIG.typing.cursorChar,
       startDelay: CONFIG.typing.startDelay,
@@ -117,83 +117,102 @@ Fluid.plugins = {
   },
 
   codeWidget() {
-    var enableLang = CONFIG.code_language.enable && CONFIG.code_language.default;
-    var enableCopy = CONFIG.copy_btn && 'ClipboardJS' in window;
-    if (!enableLang && !enableCopy) {
-      return;
+    function button(bar, label, action) {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.textContent = label;
+      control.addEventListener('click', action);
+      bar.append(control);
+      return control;
     }
 
-    function getBgClass(ele) {
-      return Fluid.utils.getBackgroundLightness(ele) >= 0 ? 'code-widget-light' : 'code-widget-dark';
-    }
-
-    document.querySelectorAll('.markdown-body pre').forEach(function(pre) {
-      if (pre.querySelector('code.mermaid')) {
-        return;
-      }
-      if (pre.querySelector('span.line')) {
-        return;
-      }
-      if (pre.querySelector('.code-widget')) {
-        return;
-      }
-
-      var lang = '';
-
-      if (enableLang) {
-        lang = CONFIG.code_language.default;
-        var firstChild = pre.children.length > 0 ? pre.children[0] : null;
-        if (firstChild && firstChild.classList.length >= 2 && firstChild.classList.contains('hljs')) {
-          lang = firstChild.classList[1];
-        } else if (pre.getAttribute('data-language')) {
-          lang = pre.getAttribute('data-language');
-        } else if (pre.parentElement && pre.parentElement.classList.contains('sourceCode') && firstChild && firstChild.classList.length >= 2) {
-          lang = firstChild.classList[1];
-          pre.parentElement.classList.add('code-wrapper');
-        } else if (pre.parentElement && pre.parentElement.classList.contains('markdown-body') && pre.classList.length === 0) {
-          var wrapper = document.createElement('div');
-          wrapper.className = 'code-wrapper';
-          pre.wrap(wrapper);
+    async function copy(text, control) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        const input = document.createElement('textarea');
+        input.value = text;
+        input.style.cssText = 'position:fixed;inset:0;opacity:0';
+        control.parentNode.append(input);
+        input.select();
+        try {
+          return document.execCommand('copy');
+        } catch {
+          return false;
+        } finally {
+          input.remove();
+          control.focus({ preventScroll: true });
         }
-        lang = lang.toUpperCase().replace('NONE', CONFIG.code_language.default);
+      }
+    }
+
+    document.querySelectorAll('.markdown-body figure.highlight, .markdown-body pre').forEach(block => {
+      if (block.closest('.code-panel, .mermaid') || block.querySelector('code.mermaid')) return;
+      const figure = block.matches('figure');
+      if (!figure && block.closest('figure.highlight')) return;
+      const code = figure ? block.querySelector('td.code pre') : block.querySelector('code') || block;
+      if (!code) return;
+      // Hexo emits highlighted spans separated by BRs, with line numbers in a sibling cell.
+      const breaks = code.querySelectorAll('br').length;
+      const count = breaks ? breaks + 1 : code.textContent.trimEnd().split('\n').length;
+      function readCode() {
+        if (!breaks) return code.textContent;
+        const copy = code.cloneNode(true);
+        copy.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+        return copy.textContent;
+      }
+      const lang = (figure ? block.classList[1] : block.dataset.language ||
+        Array.from(code.classList).find(name => name !== 'hljs')) || CONFIG.code_language.default || 'text';
+
+      const panel = document.createElement('div');
+      panel.className = 'code-panel';
+      const bar = document.createElement('div');
+      bar.className = 'code-widget';
+      const label = document.createElement('span');
+      label.textContent = CONFIG.code_language.enable ? lang.replace(/^language-/, '').toUpperCase() : '';
+      bar.append(label);
+      block.before(panel);
+      panel.append(bar, block);
+
+      function addCopy(toolbar) {
+        if (!CONFIG.copy_btn) return;
+        let reset;
+        const control = button(toolbar, '复制', async () => {
+          control.textContent = await copy(readCode(), control) ? '已复制' : '复制失败';
+          clearTimeout(reset);
+          reset = setTimeout(() => { control.textContent = '复制'; }, 1800);
+        });
+        control.setAttribute('aria-live', 'polite');
       }
 
-      var widget = document.createElement('div');
-      widget.className = getBgClass(pre) + (enableCopy ? ' code-widget copy-btn' : ' code-widget');
-
-      if (enableCopy) {
-        widget.setAttribute('data-clipboard-snippet', '');
-        var icon = document.createElement('i');
-        icon.className = 'iconfont icon-copy';
-        widget.appendChild(icon);
+      if (count > 24) {
+        const fold = button(bar, '', () => setFolded(!panel.classList.contains('is-folded')));
+        function setFolded(value) {
+          panel.classList.toggle('is-folded', value);
+          fold.setAttribute('aria-expanded', String(!value));
+          fold.textContent = value ? '展开 ' + count + ' 行' : '收起';
+        }
+        setFolded(!block.contains(document.querySelector(':target')));
       }
-
-      widget.appendChild(document.createTextNode(lang));
-      pre.appendChild(widget);
+      addCopy(bar);
+      if (!window.HTMLDialogElement) return;
+      button(bar, '全屏', () => {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'code-view markdown-body';
+        dialog.setAttribute('aria-label', lang + ' 代码');
+        const toolbar = bar.cloneNode(false);
+        toolbar.append(label.cloneNode(true));
+        addCopy(toolbar);
+        button(toolbar, '退出全屏', () => dialog.close());
+        const content = block.cloneNode(true);
+        content.removeAttribute('id');
+        content.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+        dialog.append(toolbar, content);
+        document.body.append(dialog);
+        dialog.addEventListener('close', () => dialog.remove(), { once: true });
+        dialog.showModal();
+      });
     });
-
-    if (enableCopy && !Fluid.plugins._clipboard) {
-      Fluid.plugins._clipboard = new ClipboardJS('.copy-btn', {
-        target: function(trigger) {
-          var nodes = trigger.parentNode ? trigger.parentNode.childNodes : [];
-          for (var i = 0; i < nodes.length; i++) {
-            if (nodes[i].tagName === 'CODE') {
-              return nodes[i];
-            }
-          }
-        }
-      });
-      Fluid.plugins._clipboard.on('success', function(e) {
-        e.clearSelection();
-        var icon = e.trigger.querySelector('i.iconfont');
-        if (!icon) return;
-        icon.classList.remove('icon-copy');
-        icon.classList.add('icon-success');
-        setTimeout(function() {
-          icon.classList.remove('icon-success');
-          icon.classList.add('icon-copy');
-        }, 2000);
-      });
-    }
   }
 };

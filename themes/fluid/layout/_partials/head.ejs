@@ -15,7 +15,7 @@ var ogConfig = Object.assign({ image: ogImage && url_for(ogImage) }, theme.open_
 var canonicalPath = (page.canonical_path || page.path || '').replace('index.html', '')
 var canonicalUrl = url_join(config.url, canonicalPath || '/')
 var homeUrl = url_join(config.url, '/')
-var heroImage = page.banner_img || theme.index.banner_img
+var heroImage = page.banner_img || (is_post() && theme.post ? theme.post.banner_img : theme.index.banner_img)
 var selectedCommentType = typeof page.comment === 'string' && page.comment !== '' ? page.comment : theme.post.comments.type
 var layoutName = page.layout || ''
 var robotsMeta = page.robots || ''
@@ -74,7 +74,13 @@ if (!is_home()) {
     <link rel="canonical" href="<%= canonicalUrl %>"/>
   <% } %>
   <% if ((is_home() || is_post() || is_page()) && heroImage) { %>
-    <link rel="preload" as="image" href="<%= url_for(heroImage) %>" fetchpriority="high">
+    <% if (heroImage === 'https://qiuniu.phlin.cn/bucket/hero.webp') { %>
+      <link rel="preload" as="image" media="(max-width: 767px)" href="/img/banner/hero-mobile.webp" fetchpriority="high">
+      <link rel="preload" as="image" media="(width > 767px)" href="<%= url_for(heroImage) %>" fetchpriority="high">
+      <style data-banner>@media (max-width: 767px) { #banner { background-image: url('/img/banner/hero-mobile.webp') !important } }</style>
+    <% } else { %>
+      <link rel="preload" as="image" href="<%= url_for(heroImage) %>" fetchpriority="high">
+    <% } %>
   <% } %>
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
@@ -89,8 +95,6 @@ if (!is_home()) {
     <meta name="robots" content="<%= robotsMeta %>">
   <% } %>
   <!-- Performance: preconnect/dns-prefetch for common CDNs -->
-  <link rel="preconnect" href="https://lib.baomitu.com" crossorigin>
-  <link rel="dns-prefetch" href="//lib.baomitu.com">
   <link rel="preconnect" href="https://qiuniu.phlin.cn" crossorigin>
   <link rel="dns-prefetch" href="//qiuniu.phlin.cn">
   <% if (theme.web_analytics && theme.web_analytics.umami && theme.web_analytics.umami.api_server) { %>
@@ -162,7 +166,7 @@ if (!is_home()) {
   </script>
   <%- partial('_partials/css.ejs') %>
   <%- export_config() %>
-  <%- js_ex(theme.static_prefix.internal_js, 'utils.js', is_home() ? 'defer' : '') %>
+  <%- js_ex(theme.static_prefix.internal_js, 'utils.js', 'defer') %>
   <%- js_ex(theme.static_prefix.internal_js, 'color-schema.js', 'defer') %>
   <%- partial('_partials/plugins/analytics.ejs') %>
 

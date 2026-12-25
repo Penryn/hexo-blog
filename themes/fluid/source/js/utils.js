@@ -2,11 +2,13 @@
 
 window.requestAnimationFrame = window.requestAnimationFrame || window.webkitRequestAnimationFrame || window.mozRequestAnimationFrame;
 
+// Global navigation and search outlive each page's observers and scroll handlers.
+Fluid.page = new AbortController();
 Fluid.utils = {
 
-  listenScroll: function(callback) {
+  listenScroll: function(callback, signal) {
     var dbc = new Debouncer(callback);
-    window.addEventListener('scroll', dbc, false);
+    window.addEventListener('scroll', dbc, { signal });
     dbc.handleEvent();
     return dbc;
   },
@@ -72,7 +74,7 @@ Fluid.utils = {
         if ('IntersectionObserver' in window) {
           var margin = (window.innerHeight || document.documentElement.clientHeight) * offsetFactor + 'px';
           var io = new IntersectionObserver(function(entries, ob) {
-            if (entries[0].isIntersecting) {
+            if (element.isConnected && entries[0].isIntersecting) {
               callback();
               ob.disconnect();
             }
@@ -80,6 +82,7 @@ Fluid.utils = {
             threshold : [0],
             rootMargin: margin + ' 0px'
           });
+          Fluid.page.signal.addEventListener('abort', () => io.disconnect(), { once: true });
           io.observe(element);
         } else {
           var wrapper = Fluid.utils.listenScroll(function() {
@@ -87,7 +90,7 @@ Fluid.utils = {
               Fluid.utils.unlistenScroll(wrapper);
               callback();
             }
-          });
+          }, Fluid.page.signal);
         }
       });
     }
@@ -109,6 +112,8 @@ Fluid.utils = {
       return;
     }
 
+    const existing = document.querySelector(selector);
+    if (existing) return callback(existing);
     if ('MutationObserver' in window) {
       var mo = new MutationObserver(function(records, ob) {
         var ele = document.querySelector(selector);
@@ -117,6 +122,7 @@ Fluid.utils = {
           ob.disconnect();
         }
       });
+      Fluid.page.signal.addEventListener('abort', () => mo.disconnect(), { once: true });
       mo.observe(document, { childList: true, subtree: true });
     } else {
       Fluid.utils.listenDOMLoaded(function() {
@@ -134,30 +140,37 @@ Fluid.utils = {
   },
 
   createScript: function(url, onload) {
+    const signal = Fluid.page.signal;
+    const loaded = () => {
+      if (!signal.aborted && typeof onload === 'function') onload();
+    };
+    const src = new URL(url, location.href).href;
+    if (!this.scripts) this.scripts = new Map();
+    if (this.scripts.has(src)) {
+      this.scripts.get(src).then(loaded, () => {});
+      return;
+    }
     var s = document.createElement('script');
     s.setAttribute('src', url);
     s.setAttribute('type', 'text/javascript');
     s.setAttribute('charset', 'UTF-8');
     s.async = false;
-    if (typeof onload === 'function') {
-      if (window.attachEvent) {
-        s.onreadystatechange = function() {
-          var e = s.readyState;
-          if (e === 'loaded' || e === 'complete') {
-            s.onreadystatechange = null;
-            onload();
-          }
-        };
-      } else {
-        s.onload = onload;
-      }
-    }
-    var ss = document.getElementsByTagName('script');
-    var e = ss.length > 0 ? ss[ss.length - 1] : document.head || document.documentElement;
-    e.parentNode.insertBefore(s, e.nextSibling);
+    const ready = new Promise((resolve, reject) => {
+      s.onload = resolve;
+      s.onerror = () => {
+        this.scripts.delete(src);
+        s.remove();
+        reject();
+      };
+    });
+    this.scripts.set(src, ready);
+    ready.then(loaded, () => {});
+    document.head.append(s);
   },
 
   createCssLink: function(url) {
+    if (Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(link =>
+      link.href === new URL(url, location.href).href)) return;
     var l = document.createElement('link');
     l.setAttribute('rel', 'stylesheet');
     l.setAttribute('type', 'text/css');

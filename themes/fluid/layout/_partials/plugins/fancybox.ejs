@@ -1,19 +1,31 @@
 <%
-import_css(theme.static_prefix.fancybox, 'jquery.fancybox.min.css')
-
 import_script(`
-<script>
+<script data-fluid-page type="module">
   (function() {
     function loadFancybox() {
       Fluid.utils.createScript('${url_join(theme.static_prefix.fancybox, 'jquery.fancybox.min.js')}', function() {
         Fluid.plugins.fancyBox();
       });
     }
-    if (window.jQuery) {
-      loadFancybox();
-      return;
+    function loadZoom() {
+      Fluid.utils.createCssLink('${url_join(theme.static_prefix.fancybox, 'jquery.fancybox.min.css')}');
+      if (window.jQuery) {
+        loadFancybox();
+        return;
+      }
+      Fluid.utils.createScript('${url_join(theme.static_prefix.jquery, 'jquery.min.js')}', loadFancybox);
     }
-    Fluid.utils.createScript('${url_join(theme.static_prefix.jquery, 'jquery.min.js')}', loadFancybox);
+    const images = document.querySelectorAll('.markdown-body :not(a) > img, .markdown-body > img');
+    if (!images.length) return;
+    if (!window.IntersectionObserver) return loadZoom();
+    const signal = Fluid.page.signal;
+    const observer = new IntersectionObserver(entries => {
+      if (signal.aborted || !entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadZoom();
+    }, { rootMargin: '500px' });
+    signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+    images.forEach(image => observer.observe(image));
   })();
 </script>
 `)

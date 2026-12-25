@@ -1,7 +1,7 @@
 <%- partial('_partials/plugins/nprogress.ejs') %>
-<%- js_ex(theme.static_prefix.internal_js, 'bootstrap-lite.js', is_home() ? 'defer' : '') %>
-<%- js_ex(theme.static_prefix.internal_js, 'events.js', is_home() ? 'defer' : '') %>
-<%- js_ex(theme.static_prefix.internal_js, 'plugins.js?v=20260821-typing-cadence-2', is_home() ? 'defer' : '') %>
+<%- js_ex(theme.static_prefix.internal_js, 'bootstrap-lite.js', 'defer') %>
+<%- js_ex(theme.static_prefix.internal_js, 'events.js', 'defer') %>
+<%- js_ex(theme.static_prefix.internal_js, 'plugins.js', 'defer') %>
 
 <%- partial('_partials/plugins/typed.ejs') %>
 
@@ -77,3 +77,6 @@
 <!-- 主题的启动项，将它保持在最底部 -->
 <!-- the boot of the theme, keep it at the bottom -->
 <%- js_ex(theme.static_prefix.internal_js, 'boot.js', 'defer') %>
+<% if (is_home() || is_post() || is_archive() || is_category() || is_tag() || ['categories', 'tags'].includes(page.layout)) { %>
+  <%- js_ex(theme.static_prefix.internal_js, 'pjax.js', 'defer') %>
+<% } %>

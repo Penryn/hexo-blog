@@ -148,8 +148,8 @@ Fluid.events = {
     };
 
     refreshParallaxLimit();
-    window.addEventListener('resize', refreshParallaxLimit);
-    Fluid.utils.listenScroll(parallax);
+    window.addEventListener('resize', refreshParallaxLimit, { signal: Fluid.page.signal });
+    Fluid.utils.listenScroll(parallax, Fluid.page.signal);
   },
 
   registerScrollDownArrowEvent: function() {
@@ -213,7 +213,7 @@ Fluid.events = {
       };
 
       setTopArrowPos();
-      window.addEventListener('resize', setTopArrowPos);
+      window.addEventListener('resize', setTopArrowPos, { signal: Fluid.page.signal });
     }
     // Display
     var headerHeight = board.getBoundingClientRect().top + window.pageYOffset;
@@ -223,7 +223,7 @@ Fluid.events = {
       setStyle(topArrow, {
         bottom: scrollDisplay ? '20px' : '-60px'
       });
-    });
+    }, Fluid.page.signal);
 
     // Click
     topArrow.addEventListener('click', function(event) {
@@ -244,7 +244,8 @@ Fluid.events = {
 
     var bg = document.getElementById('banner');
     if (bg) {
-      var src = bg.style.backgroundImage;
+      var src = window.getComputedStyle(bg).backgroundImage;
+      if (!src.startsWith('url(')) return;
       var url = src.match(/\((.*?)\)/)[1].replace(/(['"])/g, '');
       var img = new Image();
       img.onload = function() {

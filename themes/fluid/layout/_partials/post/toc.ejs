@@ -8,7 +8,7 @@
 
 <%
 import_script(`
-<script>
+<script data-fluid-page type="module">
   Fluid.utils.createScript('${url_join(theme.static_prefix.tocbot, 'tocbot.min.js')}', function() {
     var toc = document.getElementById('toc');
     if (!toc || !window.tocbot) { return; }

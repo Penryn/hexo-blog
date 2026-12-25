@@ -178,8 +178,8 @@ test('danmaku assets and configuration stay scoped to the comments page', () => 
   const home = read('public/index.html');
 
   assert.match(comments, /window\.danmakuConfig\s*=/);
-  assert.match(comments, /<script defer="" src="\/js\/comment\.js"><\/script>/);
-  assert.match(comments, /<script defer="" src="\/js\/comments\.js"><\/script>/);
+  assert.match(comments, /<script defer="" src="\/js\/comment\.js\?v=[a-f0-9]{12}"><\/script>/);
+  assert.match(comments, /<script defer="" src="\/js\/comments\.js\?v=[a-f0-9]{12}"><\/script>/);
   assert.doesNotMatch(home, /window\.danmakuConfig\s*=/);
 });
 

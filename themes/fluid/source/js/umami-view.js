@@ -64,8 +64,10 @@
   }
 
   async function pageStats(path) {
+    const article = document.querySelector('#umami-page-views-container');
     try {
       var data = await fetchStats(path);
+      if (article !== document.querySelector('#umami-page-views-container')) return;
       showValue("#umami-page-views-container", "#umami-page-views", data.pageviews.value);
     } catch (error) {
       console && console.error && console.error(error);
@@ -74,12 +76,16 @@
 
   siteStats();
 
-  var viewContainer = document.querySelector("#umami-page-views-container");
-  if (viewContainer) {
-    var path = window.location.pathname;
-    var target = path
-      .replace(/(\/[^/]+\.html)\/$/, "$1")
-      .replace(/\/index\.html$/, "/");
-    pageStats(target);
+  function updatePageStats() {
+    var viewContainer = document.querySelector("#umami-page-views-container");
+    if (viewContainer) {
+      var path = window.location.pathname;
+      var target = path
+        .replace(/(\/[^/]+\.html)\/$/, "$1")
+        .replace(/\/index\.html$/, "/");
+      pageStats(target);
+    }
   }
+  updatePageStats();
+  document.addEventListener?.('fluid:page', updatePageStats);
 })();

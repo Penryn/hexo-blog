@@ -208,18 +208,6 @@
         darkCss.setAttribute('disabled', '');
       }
     }
-
-    setTimeout(function() {
-      // 设置代码块组件样式
-      document.querySelectorAll('.markdown-body pre').forEach((pre) => {
-        var cls = Fluid.utils.getBackgroundLightness(pre) >= 0 ? 'code-widget-light' : 'code-widget-dark';
-        var widget = pre.querySelector('.code-widget-light, .code-widget-dark');
-        if (widget) {
-          widget.classList.remove('code-widget-light', 'code-widget-dark');
-          widget.classList.add(cls);
-        }
-      });
-    }, 200);
   }
 
   function setApplications(schema) {

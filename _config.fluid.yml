@@ -15,6 +15,11 @@ post:
     options:
       theme: default
 
-# 文章目录使用本地资源，避免依赖外部 CDN。
+# 常用脚本和样式按版本存放在 source/lib。
 static_prefix:
   tocbot: /lib/tocbot/4.36.4/
+  github_markdown: /lib/github-markdown-css/4.0.0/
+  hint: /lib/hint.css/2.7.0/
+  nprogress: /lib/nprogress/0.2.0/
+  typed: /lib/typed.js/2.0.12/
+  anchor: /lib/anchor-js/5.0.0/
