@@ -34,7 +34,6 @@ category_dir: categories
 code_dir: downloads/code
 i18n_dir: :lang
 skip_render:
-  - xml/**
   - googlee71a42e975b91904.html
 
 # Writing
@@ -57,10 +56,6 @@ highlight:
   tab_replace: ''
   wrap: true
   hljs: false
-prismjs:
-  preprocess: true
-  line_number: true
-  tab_replace: ''
 
 # Home page setting
 # path: Root path for your blogs index page. (default = '')
@@ -102,18 +97,6 @@ include: []
 ## Plugins: https://hexo.io/plugins/
 ## Themes: https://hexo.io/themes/
 theme: fluid
-
-# Override Fluid theme config from root
-theme_config:
-  static_prefix:
-    # Use local tocbot to avoid CDN/network failures that keep TOC hidden.
-    tocbot: /lib/tocbot/4.36.4/
-
-# Deployment
-## Docs: https://hexo.io/docs/one-command-deployment
-deploy:
-  type: ''
-
 
 feed:
   type: rss2
@@ -168,12 +151,11 @@ minify:
 
 SitePet:
   enabled: true
-  mobile: true
-  # 时间值均为毫秒。交互或等待超时后，再延迟加载动画。
+  mobile: true # 移动端仅探头、眨眼和对话
+  # 页面加载结束后按毫秒延迟启动，避免占用首屏带宽。
   loading:
     delay: 350
     onInteraction: false
-    fallback: 3000
     skipSlowNetwork: true
   behavior:
     roam: true

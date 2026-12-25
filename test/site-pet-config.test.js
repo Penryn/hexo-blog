@@ -64,14 +64,13 @@ test('generated pages load local pet scripts without external quotes', () => {
   const html = read('public/index.html');
   const sources = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)]
     .map(match => match[1]);
-  assert.doesNotMatch(html, /hitokoto|site-pet-hook-registry/);
+  assert.doesNotMatch(html, /hitokoto|site-pet-hook-registry|site-pet-hooks/);
   const expectedOrder = [
-    '/js/site-pet-hooks.js',
     '/site-pet-config.js',
     '/js/site-pet-loader.js'
   ];
 
-  const start = html.search(/window\.addEventListener\(["']load["'],\s*function\s*\(\)\s*\{[^<]*site-pet-hooks/);
+  const start = html.search(/window\.addEventListener\(["']load["'],\s*function\s*\(\)\s*\{[^<]*site-pet-config/);
   assert.ok(start >= 0, 'pet scripts must wait for page load');
   let previous = start;
   for (const source of expectedOrder) {

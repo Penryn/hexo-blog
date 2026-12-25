@@ -10,7 +10,7 @@
   var scriptTimeoutMs = 12000;
   var startAfterLoadMs = Number.isFinite(loading.delay) && loading.delay >= 0 ? loading.delay : 350;
   var startOnInteraction = loading.onInteraction === true;
-  var interactionFallbackMs = Number.isFinite(loading.fallback) && loading.fallback >= 0 ? loading.fallback : 30000;
+  var interactionFallbackMs = Number.isFinite(loading.fallback) && loading.fallback >= 0 ? loading.fallback : 3000;
   var loadSessionSeq = (typeof window.__sitePet_load_session === 'number' && isFinite(window.__sitePet_load_session))
     ? window.__sitePet_load_session
     : 0;
@@ -207,6 +207,14 @@
   window.__setSitePetEnabled = function (enabled) {
     if (enabled) window.__loadSitePet();
     else window.__unloadSitePet();
+  };
+  // Preserve the existing theme API and the keys used by returning visitors.
+  window.sitePetHooks = {
+    setEnabled: function (enabled) {
+      try { window.localStorage.setItem(statusStorageKey, enabled ? 'active' : 'sleep'); } catch (_) {}
+      window.__setSitePetEnabled(!!enabled);
+    },
+    toggle: function () { window.sitePetHooks.setEnabled(!readUserEnabled()); }
   };
   function scheduleStartAfterDelay() {
     startState.fallbackTimer = window.setTimeout(function () {

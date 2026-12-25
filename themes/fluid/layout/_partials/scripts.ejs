@@ -61,7 +61,6 @@
       if (matchMedia('(prefers-reduced-motion: reduce)').matches ||
           (navigator.connection && navigator.connection.saveData)) return;
       const files = <%- JSON.stringify([
-        '/js/site-pet-hooks.js',
         '/site-pet-config.js', '/js/site-pet-loader.js'
       ].map(file => url_for(file))) %>;
       for (const src of files) {

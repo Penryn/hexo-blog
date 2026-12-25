@@ -1,6 +1,6 @@
 'use strict';
 
-function getLive2dConfig() {
+function getSitePetConfig() {
   const cfg = (hexo.config && hexo.config.SitePet) || {};
   return (cfg && typeof cfg === 'object') ? cfg : {};
 }
@@ -60,7 +60,7 @@ function assertDataOnly(value, valuePath, ancestors) {
 }
 
 hexo.extend.generator.register('site_pet_runtime_config', function() {
-  const cfg = getLive2dConfig();
+  const cfg = getSitePetConfig();
   assertDataOnly(cfg, 'SitePet', []);
   const script = [
     '(function (win) {',

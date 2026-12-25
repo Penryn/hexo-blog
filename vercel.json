@@ -55,7 +55,7 @@
       ]
     },
     {
-      "source": "/(sitemap\\.xml|robots\\.txt|rss2\\.xml|local-search\\.xml|xml/local-search\\.xml)",
+      "source": "/(sitemap\\.xml|robots\\.txt|rss2\\.xml|local-search\\.xml)",
       "headers": [
         {
           "key": "Cache-Control",

@@ -76,7 +76,7 @@ test('direct dependency upgrade floor is retained', () => {
   assert.equal(pkg.dependencies.hexo, '^8.1.2');
   assert.equal(pkg.dependencies['hexo-robots'], '^1.0.4');
   assert.equal(pkg.dependencies['@adobe/css-tools'], '^5.0.0');
-  assert.equal(pkg.dependencies['highlight.js'], '^11.12.0');
+  assert.equal(pkg.dependencies['highlight.js'], '^11.13.0');
 });
 
 test('production transitive dependency floors exclude audited high advisories', () => {

@@ -14,3 +14,7 @@ post:
     specific: true
     options:
       theme: default
+
+# 文章目录使用本地资源，避免依赖外部 CDN。
+static_prefix:
+  tocbot: /lib/tocbot/4.36.4/
